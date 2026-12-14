@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>JBS 포토부스 · 진양고 방송부</title>
+<meta name="theme-color" content="#1D4ED8">
+<meta name="description" content="캐논 60D + EOS Utility로 찍은 사진이 폴더에 저장되면 자동으로 4컷 인생네컷으로 합성해 인쇄·저장·QR 공유까지 해 주는 진양고 방송부 포토부스">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231D4ED8'/%3E%3Ctext x='32' y='42' font-family='sans-serif' font-size='24' font-weight='bold' fill='white' text-anchor='middle'%3EJBS%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="app" id="appRoot">
+  <header class="hdr">
+    <div class="brand">
+      <div class="mark">JBS</div>
+      <b>JBS 포토부스</b>
+      <span class="sub">진양고 방송부 · 4컷 인생네컷</span>
+    </div>
+    <div class="spacer"></div>
+    <nav class="modes" id="modeBtns">
+      <button data-mode="folder" class="on">📁 폴더 감시</button>
+      <button data-mode="upload">📤 파일 올리기</button>
+      <button data-mode="camera">📷 카메라</button>
+    </nav>
+    <button class="icon-btn" id="btnSettings">⚙️ 설정</button>
+  </header>
+
+  <main id="captureRoot">
+    <!-- ============ 1) 촬영 ============ -->
+    <section id="stepCapture">
+      <div class="split">
+        <div class="card pad">
+          <div class="h">촬영 화면 <span class="pill count"><span class="dot" id="folderDot"></span><span class="small muted" id="folderState">폴더가 연결되지 않았어요</span></span></div>
+
+          <div class="stage" id="stage">
+            <img class="ph hidden" id="stageImg" alt="방금 찍힌 사진">
+            <div class="empty" id="stageEmpty">
+              <span class="emoji">📸</span>
+              <b>카메라로 찍은 사진이 여기에 바로 보입니다</b><br>
+              <span class="small">아래에서 EOS Utility가 사진을 저장하는 폴더를 연결해 주세요</span>
+            </div>
+            <div class="tag" id="stageTag">대기 중</div>
+          </div>
+
+          <!-- 폴더 감시 -->
+          <div class="mt" id="paneFolder">
+            <div class="row">
+              <button class="btn primary big" id="btnConnect">📁 사진 폴더 연결</button>
+              <button class="btn ghost hidden" id="btnReconnect">이전 폴더 다시 연결</button>
+            </div>
+            <div class="tipbox mt">
+              <b>EOS Utility 폴더를 그대로 연결하세요.</b><br>
+              크롬·엣지에서 <code>사진 폴더 연결</code> → EOS Utility가 저장하는 폴더(예: <code>사진\EOS Utility</code>)를 고르면,
+              <b>그 뒤에 새로 찍히는 사진</b>만 1초 간격으로 자동으로 들어옵니다. 4장이 모이면 바로 합성 화면으로 넘어가요.<br>
+              <span class="small muted">· 폴더의 옛날 사진은 건드리지 않습니다 (설정에서 바꿀 수 있어요)<br>· 브라우저를 새로 열면 「이전 폴더 다시 연결」을 한 번 눌러 주세요</span>
+            </div>
+          </div>
+
+          <!-- 파일 올리기 -->
+          <div class="mt hidden" id="paneUpload">
+            <button class="btn primary big" id="btnPickFiles">📤 사진 파일 고르기 (여러 장)</button>
+            <input type="file" id="fileInput" accept="image/jpeg,image/png,image/*" multiple class="hidden">
+            <div class="tipbox mt">
+              폴더 감시가 안 되는 브라우저이거나, 이미 찍어 둔 사진으로 만들 때 씁니다.
+              고른 순서(파일 수정 시간)대로 컷이 채워집니다. 4장을 고르면 자동으로 합성 화면으로 넘어가요.
+            </div>
+          </div>
+
+          <!-- 카메라 -->
+          <div class="mt hidden" id="paneCamera">
+            <div class="stage" style="aspect-ratio:16/9;background:#05080F">
+              <video id="camVideo" autoplay playsinline muted style="width:100%;height:100%;object-fit:contain"></video>
+            </div>
+            <div class="row mt">
+              <button class="btn primary big" id="btnCapture">📷 촬영</button>
+              <select class="inp" id="camSelect" style="max-width:280px"></select>
+            </div>
+            <div class="tipbox mt">노트북 웹캠이나 캡처보드로 바로 찍을 때 씁니다. (60D는 EOS Utility 폴더 감시를 쓰세요)</div>
+          </div>
+        </div>
+
+        <div class="card pad">
+          <div class="h">이번 세션 <span class="pill count"><b id="countNum">0</b> / 4</span></div>
+          <div class="slots" id="slots"></div>
+          <p class="small muted mt" id="queueHint">사진을 4장 찍으면 자동으로 넘어가요.</p>
+          <div class="thumbs hidden mt" id="thumbs"></div>
+          <div class="stack mt">
+            <button class="btn primary big" id="btnCompose" disabled>4컷을 고르면 합성 (0/4)</button>
+            <div class="row">
+              <button class="btn ghost sm" id="btnClearSel">선택 초기화</button>
+              <button class="btn ghost sm" id="btnNewSession">새 세션</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 2) 합성 ============ -->
+    <section id="stepCompose" class="hidden">
+      <div class="compose-wrap">
+        <div class="card pad">
+          <div class="h">4컷 미리보기 <button class="btn ghost sm pill" id="btnBack">← 다시 찍기</button></div>
+          <div class="preview"><canvas id="canvas"></canvas></div>
+          <div class="out-btns">
+            <button class="btn primary" id="btnPrint">🖨️ 인쇄</button>
+            <button class="btn ghost" id="btnPng">💾 PNG 저장</button>
+            <button class="btn soft" id="btnQr">📱 QR로 폰 저장</button>
+          </div>
+          <button class="btn ghost" id="btnNext" style="width:100%;margin-top:10px">✅ 다음 팀 (새 세션 시작)</button>
+        </div>
+
+        <div class="card pad tools">
+          <div class="field">
+            <label>레이아웃</label>
+            <div class="seg" id="layoutSeg">
+              <button data-layout="strip">2×6 세로 4컷<small>표준 스트립</small></button>
+              <button data-layout="dual">4×6 두 장<small>2×6 스트립 ×2</small></button>
+              <button data-layout="grid" style="grid-column:1 / -1">4×6 2×2 격자<small>가로 4컷 판</small></button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>프레임 색</label>
+            <div class="swatches" id="swatches"></div>
+            <div class="swlabel" id="frameName"></div>
+          </div>
+
+          <div class="field">
+            <label>색감</label>
+            <div class="seg" id="filterSeg" style="grid-template-columns:repeat(4,1fr)"></div>
+          </div>
+
+          <div class="field">
+            <label>사진</label>
+            <label class="toggle"><input type="checkbox" id="mirror"> 좌우 반전 (거울 모드)</label>
+          </div>
+
+          <div class="field">
+            <label>문구</label>
+            <div class="inp-row">
+              <input class="inp" id="topText" placeholder="상단 문구">
+              <input class="inp" id="bottomText" placeholder="하단 문구">
+            </div>
+            <div class="inp-row mt" style="margin-top:10px">
+              <input class="inp" id="dateText" placeholder="날짜 (예: 2026.12.24)">
+              <label class="toggle" style="height:46px"><input type="checkbox" id="showDate"> 날짜 표시</label>
+            </div>
+            <label class="toggle" style="margin-top:12px"><input type="checkbox" id="cutline"> 두 장 인쇄용 재단선 표시</label>
+          </div>
+
+          <div class="tipbox">
+            <b>인쇄 팁</b><br>
+            2×6 스트립은 사진 인화 2×6, 두 장 판은 4×6, 격자는 4×6(가로)으로 인쇄하세요.
+            인쇄 창에서 <b>여백 없음·실제 크기</b>를 고르면 잘리지 않습니다.
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- 폰에서 QR로 열었을 때 -->
+<div class="viewer hidden" id="viewer">
+  <div class="vhead">
+    <div class="mark" style="width:38px;height:38px;border-radius:11px;background:linear-gradient(160deg,#1D4ED8,#122B63);color:#fff;display:grid;place-items:center;font-weight:800;font-size:13px">JBS</div>
+    <div>
+      <b style="font-size:17px">JBS 포토부스</b>
+      <div class="tiny muted" id="viewerInfo">사진을 불러오는 중…</div>
+    </div>
+  </div>
+  <img class="photo" id="viewerImg" alt="인생네컷 사진">
+  <div class="vbtns">
+    <button class="btn primary big hidden" id="btnSave">📥 사진 저장</button>
+    <a class="btn ghost big" href="./" style="text-decoration:none">JBS 포토부스로 가기</a>
+    <p class="tiny muted" style="text-align:center;margin:6px 0 0">저장이 안 되면 사진을 길게 눌러 「사진에 저장」을 눌러 주세요</p>
+  </div>
+</div>
+
+<div class="modal" id="modal"><div class="sheet" id="modalBody"></div></div>
+<div id="toasts"></div>
+
+<div id="printRoot"><img id="printImg" alt=""></div>
+<style id="pageStyle"></style>
+
+<script src="qrcode.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
