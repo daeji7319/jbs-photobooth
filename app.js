@@ -90,7 +90,7 @@
     layout: 'strip', frame: 'black', filter: 'none', mirror: false,
     topText: '2026 JINYANG FESTIVAL', bottomText: 'JBS · 진양고 방송부',
     dateText: '', showDate: true, cutline: true,
-    newOnly: true, autoCompose: true, beep: true
+    newOnly: true, autoCompose: true, beep: true, skipPrintGuide: false
   };
   function loadSettings() {
     var s = {};
@@ -647,6 +647,32 @@
     setTimeout(function () { window.print(); }, 200);
   }
 
+  function printGuide() {
+    var L = LAYOUTS[S.layout];
+    if (S.skipPrintGuide) { doPrint(); return; }
+    var size = L.pw + '×' + L.ph + '인치';
+    openModal(
+      '<h2>🖨️ 인쇄 준비</h2>' +
+      '<p class="muted small" style="margin:0 0 14px">' + L.name + ' — 용지 <b>' + size + '</b> 기준으로 인쇄됩니다.</p>' +
+      '<div class="tipbox">' +
+      '<b>인쇄 창에서 이렇게 골라 주세요</b><br>' +
+      '· 용지 크기: <b>' + size + '</b> (없으면 4×6·엽서 크기)<br>' +
+      '· 여백: <b>없음</b> · 배율: <b>실제 크기(100%)</b><br>' +
+      '· 방향: ' + (S.layout === 'grid' ? '가로' : '세로') +
+      '</div>' +
+      '<label class="toggle mt"><input type="checkbox" id="skipGuide"> 다음부터 이 안내 없이 바로 인쇄</label>' +
+      '<div class="row mt"><button class="btn primary" id="btnGoPrint" style="flex:1">인쇄 창 열기</button>' +
+      '<button class="btn ghost" id="btnCancelPrint">취소</button></div>'
+    );
+    $('#btnCancelPrint').addEventListener('click', closeModal);
+    $('#btnGoPrint').addEventListener('click', function () {
+      S.skipPrintGuide = $('#skipGuide').checked;
+      saveSettings();
+      closeModal();
+      setTimeout(doPrint, 150);
+    });
+  }
+
   function downloadPng() {
     el.canvas.toBlob(function (b) {
       if (!b) { toast('이미지를 만들지 못했어요', 'bad'); return; }
@@ -870,7 +896,7 @@
     el.showDate.addEventListener('change', function () { S.showDate = el.showDate.checked; saveSettings(); scheduleRender(); });
     el.cutline.addEventListener('change', function () { S.cutline = el.cutline.checked; saveSettings(); scheduleRender(); });
 
-    el.btnPrint.addEventListener('click', doPrint);
+    el.btnPrint.addEventListener('click', printGuide);
     el.btnPng.addEventListener('click', downloadPng);
     el.btnQr.addEventListener('click', function () { openQr(); });
     el.btnBack.addEventListener('click', closeCompose);
