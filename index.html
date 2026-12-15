@@ -167,7 +167,7 @@
             <label>프레임</label>
             <div class="framegrid" id="framegrid"></div>
             <div class="swlabel" id="frameName"></div>
-            <p class="tiny muted" style="margin:4px 0 0">옆으로 넘겨 단색 6종 · 디자인 5종 · 내 PNG 중에서 고르세요</p>
+            <p class="tiny muted" style="margin:4px 0 0">옆으로 넘겨 🎄 크리스마스(기본) · 단색 6종 · 디자인 4종 · 내 PNG 중에서 고르세요</p>
           </div>
 
           <div class="field">
@@ -178,19 +178,16 @@
           <div class="field">
             <label>사진</label>
             <label class="toggle"><input type="checkbox" id="mirror"> 좌우 반전 (거울 모드)</label>
+            <label class="toggle" style="margin-top:10px"><input type="checkbox" id="cutline"> 두 장 인쇄용 재단선 표시</label>
           </div>
 
           <div class="field">
-            <label>문구</label>
-            <div class="inp-row">
-              <input class="inp" id="topText" placeholder="상단 문구">
-              <input class="inp" id="bottomText" placeholder="하단 문구">
+            <label>문구 <span class="locktag">🔒 고정</span></label>
+            <div class="fixedtext">
+              <span class="ft-main">월아한마당</span>
+              <span class="ft-sub">진양고 방송부</span>
             </div>
-            <div class="inp-row mt" style="margin-top:10px">
-              <input class="inp" id="dateText" placeholder="날짜 (예: 2026.12.24)">
-              <label class="toggle" style="height:46px"><input type="checkbox" id="showDate"> 날짜 표시</label>
-            </div>
-            <label class="toggle" style="margin-top:12px"><input type="checkbox" id="cutline"> 두 장 인쇄용 재단선 표시</label>
+            <p class="tiny muted" style="margin:6px 0 0">현장에서 바꿀 수 없어요 · 위쪽 <b>월아한마당</b>, 오른쪽 아래 <b>진양고 방송부</b></p>
           </div>
 
           <div class="tipbox">
@@ -209,14 +206,13 @@
   <div class="vhead">
     <div class="mark" style="width:38px;height:38px;border-radius:11px;background:linear-gradient(160deg,#1D4ED8,#122B63);color:#fff;display:grid;place-items:center;font-weight:800;font-size:13px">JBS</div>
     <div>
-      <b style="font-size:17px">JBS 포토부스</b>
+      <b style="font-size:17px">진양고 방송부</b>
       <div class="tiny muted" id="viewerInfo">사진을 불러오는 중…</div>
     </div>
   </div>
   <img class="photo" id="viewerImg" alt="인생네컷 사진">
   <div class="vbtns">
     <button class="btn primary big hidden" id="btnSave">📥 사진 저장</button>
-    <a class="btn ghost big" href="./" style="text-decoration:none">JBS 포토부스로 가기</a>
     <p class="tiny muted" style="text-align:center;margin:6px 0 0">저장이 안 되면 사진을 길게 눌러 「사진에 저장」을 눌러 주세요</p>
   </div>
 </div>

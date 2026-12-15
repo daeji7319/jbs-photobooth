@@ -394,6 +394,19 @@ main{flex:1;padding:20px;max-width:1500px;width:100%;margin:0 auto}
 .ftile.on{border-color:var(--primary);box-shadow:0 0 0 3px rgba(29,78,216,.16)}
 .ftile:hover{border-color:#B9C9E2}
 
+/* ---------- 고정 문구 표시 ---------- */
+.locktag{display:inline-block;margin-left:6px;padding:2px 7px;border-radius:999px;background:#EFF3FA;color:#4B5A72;font-size:11px;font-weight:800;vertical-align:2px}
+.fixedtext{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.fixedtext .ft-main{
+  flex:1 1 auto;min-width:120px;height:46px;display:flex;align-items:center;justify-content:center;
+  padding:0 14px;border-radius:10px;border:1px dashed #C9D3E2;background:#F6F8FC;
+  color:#1B2432;font-weight:900;font-size:16px;letter-spacing:.4px;user-select:none;
+}
+.fixedtext .ft-sub{
+  flex:0 0 auto;height:46px;display:flex;align-items:center;padding:0 14px;border-radius:10px;
+  border:1px dashed #C9D3E2;background:#F6F8FC;color:#46536A;font-weight:800;font-size:13.5px;user-select:none;
+}
+
 /* ---------- DSLR 안내 모달 ---------- */
 .dlrow{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0}
 .sheet h3.sub3{font-size:14.5px;font-weight:900;margin:18px 0 6px;color:var(--ink)}
