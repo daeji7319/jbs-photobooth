@@ -95,8 +95,34 @@ main{flex:1;padding:20px;max-width:1500px;width:100%;margin:0 auto}
   aspect-ratio:3/2;display:grid;place-items:center;
 }
 .stage .ph{width:100%;height:100%;object-fit:contain;display:block}
+.stage video{
+  position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#05080F;display:block;
+}
 .stage .empty{color:#C7D2DF;text-align:center;padding:24px;line-height:1.6}
 .stage .empty .emoji{font-size:44px;display:block;margin-bottom:8px}
+
+/* 카메라를 못 열었을 때 — 화면 안에서 바로 다시 시도 */
+.camfail{
+  position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:6px;padding:24px;text-align:center;background:rgba(9,16,30,.94);color:#E7EEF9;
+}
+.camfail .emoji{font-size:38px;margin-bottom:2px}
+.camfail b{font-size:18px;letter-spacing:-.2px}
+.camfail p{margin:0;color:#AFC0D6;font-size:14px;line-height:1.6;max-width:440px}
+.camfail .row{margin-top:12px}
+.camfail .btn{height:52px;font-size:16px}
+
+/* 3초 타이머 숫자 */
+.countdown{
+  position:absolute;inset:0;z-index:4;display:grid;place-items:center;pointer-events:none;
+  font-size:clamp(80px,16vw,150px);font-weight:900;color:#fff;letter-spacing:-.04em;
+  text-shadow:0 8px 40px rgba(0,0,0,.65);
+}
+.countdown.pop{animation:cdpop .55s ease-out}
+@keyframes cdpop{from{opacity:.2;transform:scale(.55)}60%{opacity:1}to{opacity:1;transform:scale(1)}}
+
+.btn.counting{background:var(--bad);box-shadow:0 6px 16px rgba(185,28,28,.28)}
+.camsel{max-width:280px;height:42px;font-size:14px}
 .stage .tag{
   position:absolute;left:14px;top:14px;background:rgba(255,255,255,.94);color:#0F172A;
   font-size:13px;font-weight:800;padding:7px 11px;border-radius:999px;border:1px solid rgba(15,23,42,.08)
@@ -246,6 +272,13 @@ main{flex:1;padding:20px;max-width:1500px;width:100%;margin:0 auto}
 }
 @media (max-width:720px){
   main{padding:14px}
+  .stage{aspect-ratio:4/3}
+  .countdown{font-size:96px}
+  .camfail{padding:16px}
+  .camfail .emoji{font-size:30px}
+  .camfail b{font-size:16px}
+  .camfail p{font-size:13px}
+  .camfail .btn{height:48px;font-size:15px;padding:0 14px}
   .hdr{padding:8px 10px;gap:8px;flex-wrap:wrap}
   .hdr .spacer{display:none}
   .brand{flex:0 1 auto;min-width:0}

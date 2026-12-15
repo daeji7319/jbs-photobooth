@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>JBS 포토부스 · 진양고 방송부</title>
 <meta name="theme-color" content="#1D4ED8">
-<meta name="description" content="캐논 60D + EOS Utility로 찍은 사진이 폴더에 저장되면 자동으로 4컷 인생네컷으로 합성해 인쇄·저장·QR 공유까지 해 주는 진양고 방송부 포토부스">
+<meta name="description" content="카메라로 바로 4컷을 찍어 인생네컷으로 합성하고 인쇄·저장·QR 공유까지 해 주는 진양고 방송부 포토부스 (캐논 60D + EOS Utility 폴더 감시도 지원)">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231D4ED8'/%3E%3Ctext x='32' y='42' font-family='sans-serif' font-size='24' font-weight='bold' fill='white' text-anchor='middle'%3EJBS%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -20,9 +20,9 @@
     </div>
     <div class="spacer"></div>
     <nav class="modes" id="modeBtns">
-      <button data-mode="folder" class="on">📁 폴더 감시</button>
+      <button data-mode="camera" class="on">📷 촬영</button>
+      <button data-mode="folder">📁 폴더 감시</button>
       <button data-mode="upload">📤 파일 올리기</button>
-      <button data-mode="camera">📷 카메라</button>
     </nav>
     <button class="icon-btn" id="btnSettings">⚙️ 설정</button>
   </header>
@@ -32,20 +32,48 @@
     <section id="stepCapture">
       <div class="split">
         <div class="card pad">
-          <div class="h">촬영 화면 <span class="pill count"><span class="dot" id="folderDot"></span><span class="small muted" id="folderState">폴더가 연결되지 않았어요</span></span></div>
+          <div class="h">
+            <span id="stageTitle">📷 촬영</span>
+            <span class="pill count"><span class="dot" id="stageDot"></span><span class="small muted" id="stageState">카메라를 켜는 중…</span></span>
+          </div>
 
+          <!-- 화면 하나를 세 모드가 함께 쓴다 -->
           <div class="stage" id="stage">
+            <video id="camVideo" autoplay playsinline muted disablepictureinpicture class="hidden"></video>
             <img class="ph hidden" id="stageImg" alt="방금 찍힌 사진">
             <div class="empty" id="stageEmpty">
               <span class="emoji">📸</span>
-              <b>카메라로 찍은 사진이 여기에 바로 보입니다</b><br>
-              <span class="small">아래에서 EOS Utility가 사진을 저장하는 폴더를 연결해 주세요</span>
+              <b id="emptyTitle">카메라를 켜는 중…</b><br>
+              <span class="small" id="emptySub">주소창의 카메라 허용을 눌러 주세요</span>
             </div>
-            <div class="tag" id="stageTag">대기 중</div>
+
+            <!-- 카메라를 못 열었을 때 그 자리에서 바로 다시 시도 -->
+            <div class="camfail hidden" id="camFail">
+              <span class="emoji">📷</span>
+              <b id="camFailTitle">카메라를 열지 못했어요</b>
+              <p class="small" id="camFailMsg">카메라 권한을 허용한 뒤 다시 시도해 주세요.</p>
+              <div class="row" style="justify-content:center">
+                <button class="btn primary" id="btnCamRetry">🔄 다시 시도</button>
+                <button class="btn ghost" id="btnCamToUpload">📤 파일로 올리기</button>
+              </div>
+            </div>
+
+            <div class="countdown hidden" id="countdown">3</div>
+            <div class="tag" id="stageTag">연결 중</div>
+          </div>
+
+          <!-- 카메라 -->
+          <div class="mt hidden" id="paneCamera">
+            <button class="btn primary big" id="btnCapture">📷 바로 촬영</button>
+            <div class="row mt between">
+              <label class="toggle"><input type="checkbox" id="timerToggle"> ⏱️ 3초 타이머</label>
+              <select class="inp camsel hidden" id="camSelect"></select>
+            </div>
+            <p class="small muted mt" id="camTip" style="margin-bottom:0">촬영 버튼(스페이스바)을 누르면 한 장씩 찍혀요. 60D는 📁 폴더 감시로 찍어 주세요.</p>
           </div>
 
           <!-- 폴더 감시 -->
-          <div class="mt" id="paneFolder">
+          <div class="mt hidden" id="paneFolder">
             <div class="row">
               <button class="btn primary big" id="btnConnect">📁 사진 폴더 연결</button>
               <button class="btn ghost hidden" id="btnReconnect">이전 폴더 다시 연결</button>
@@ -66,18 +94,6 @@
               폴더 감시가 안 되는 브라우저이거나, 이미 찍어 둔 사진으로 만들 때 씁니다.
               고른 순서(파일 수정 시간)대로 컷이 채워집니다. 4장을 고르면 자동으로 합성 화면으로 넘어가요.
             </div>
-          </div>
-
-          <!-- 카메라 -->
-          <div class="mt hidden" id="paneCamera">
-            <div class="stage" style="aspect-ratio:16/9;background:#05080F">
-              <video id="camVideo" autoplay playsinline muted style="width:100%;height:100%;object-fit:contain"></video>
-            </div>
-            <div class="row mt">
-              <button class="btn primary big" id="btnCapture">📷 촬영</button>
-              <select class="inp" id="camSelect" style="max-width:280px"></select>
-            </div>
-            <div class="tipbox mt">노트북 웹캠이나 캡처보드로 바로 찍을 때 씁니다. (60D는 EOS Utility 폴더 감시를 쓰세요)</div>
           </div>
         </div>
 
