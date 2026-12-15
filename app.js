@@ -1268,6 +1268,7 @@
   }
 
   async function autoLoop(token) {
+    var fails = 0;
     while (ST.auto.on && token === ST.auto.token) {
       if (ST.photos.length >= autoTarget()) { autoDone(); return; }
       if (ST.step !== 'capture' || ST.mode !== 'camera') { stopAuto(false); return; }
@@ -1276,6 +1277,12 @@
       var got = await captureOnce();
       if (!ST.auto.on || token !== ST.auto.token) return;
       updateCaptureBtn();
+      // 촬영이 계속 실패하면(카메라 분리 등) 무한 반복하지 않고 멈춘다
+      fails = got ? 0 : fails + 1;
+      if (fails >= 3) {
+        toast('촬영이 계속 안 돼 연속 촬영을 멈췄어요 · 카메라를 확인해 주세요', 'bad');
+        stopAuto(false); return;
+      }
       if (ST.photos.length >= autoTarget()) { autoDone(); return; }
       // 사진이 들어오면 바로 다음 3초 카운트다운 — 방금 찍은 컷은 플래시·정지 화면으로 잠깐 보인다
       if (!got) await sleepMs(250);
