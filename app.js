@@ -30,8 +30,10 @@
   var IMGRE = /\.(jpe?g|png)$/i;
   var SB = 'https://etgliarqjycklufspmve.supabase.co';
   var SB_KEY = 'sb_publishable_0XJMvXWklNfKZVHJwyCbqg_N0tiSvXB';
-  var BASE = location.origin + location.pathname.replace(/index\.html?$/i, '');
-  var BRIDGE = 'http://127.0.0.1:8765';
+  var PUBLIC_SITE = 'https://jbs-photobooth.vercel.app/';
+  // 브릿지가 직접 내보내는 화면(http://127.0.0.1:8765/)이면 같은 주소를 쓴다 → 브라우저 권한 창 불필요
+  var IS_LOCAL = /^http:\/\/(127\.0\.0\.1|localhost):8765$/i.test(location.origin);
+  var BRIDGE = IS_LOCAL ? location.origin : 'http://127.0.0.1:8765';
 
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function todayStr() {
@@ -756,6 +758,18 @@
   }
 
   /* --- DSLR 브릿지 연결 확인 --- */
+  /* 크롬 「로컬 네트워크 접근」 권한 상태 (공개 https 페이지 → 127.0.0.1 요청에 필요) */
+  async function lnaState() {
+    if (IS_LOCAL) return 'granted';
+    try {
+      if (navigator.permissions && navigator.permissions.query) {
+        var st = await navigator.permissions.query({ name: 'local-network-access' });
+        return st.state || 'unknown';
+      }
+    } catch (e) { }
+    return 'unsupported';
+  }
+
   async function bridgeProbe(force) {
     if (!window.fetch || !location.protocol.startsWith('http')) return;
     if (ST.bridge.checking && !force) return;
@@ -787,6 +801,15 @@
     } finally {
       clearTimeout(to);
       ST.bridge.checking = false;
+      lnaState().then(function (v) {
+        var changed = ST.bridge.lna !== v;
+        ST.bridge.lna = v;
+        if (changed && !ST.bridge.on && (v === 'prompt' || v === 'denied')) {
+          toast(v === 'denied'
+            ? '크롬이 로컬 네트워크 접근을 막고 있어요 — 주소창 왼쪽 아이콘에서 허용해 주세요'
+            : '브릿지를 쓰려면 크롬이 묻는 「로컬 네트워크 접근」을 허용해 주세요', 'bad');
+        }
+      }).catch(function () { });
       renderStage();
       updateProgress();
     }
@@ -796,10 +819,13 @@
     if (el.bridgeBadge) {
       el.bridgeBadge.classList.toggle('on', ST.bridge.on);
       el.bridgeBadge.classList.toggle('off', !ST.bridge.on);
-      el.bridgeBadge.textContent = ST.bridge.on ? '🟢 DSLR 원본 연동' : '🔌 DSLR 연동';
+      var needPerm = !ST.bridge.on && (ST.bridge.lna === 'prompt' || ST.bridge.lna === 'denied');
+      el.bridgeBadge.textContent = ST.bridge.on ? '🟢 DSLR 원본 연동'
+        : (needPerm ? '🔌 DSLR 연동 (권한)' : '🔌 DSLR 연동');
       el.bridgeBadge.title = ST.bridge.on
         ? 'DSLR 셔터 연동됨 (고화질 원본) · 눌러서 설정 확인'
-        : 'DSLR 실제 셔터와 연동하기 (도우미 프로그램 안내)';
+        : (needPerm ? '크롬의 「로컬 네트워크 접근」 허용이 필요할 수 있어요 · 눌러서 안내'
+                    : 'DSLR 실제 셔터와 연동하기 (도우미 프로그램 안내)');
     }
     updateCaptureBtn();
     updateProgress();
@@ -1598,7 +1624,7 @@
       body: JSON.stringify([row])
     });
     if (!res.ok) throw new Error('업로드 실패 (' + res.status + ') ' + (await res.text()).slice(0, 120));
-    return BASE + '?p=' + id;
+    return PUBLIC_SITE + '?p=' + id;
   }
 
   function drawQr(url) {
@@ -1674,6 +1700,15 @@
   /* ============================================================
      DSLR 브릿지 안내 창
      ============================================================ */
+  function lnaHint() {
+    var v = ST.bridge.lna;
+    if (IS_LOCAL) return '';
+    if (v === 'denied') return '<b style="color:#B91C1C">지금 차단됨</b> — 주소줄 왼쪽 아이콘 → 「로컬 네트워크 접근」 → <b>허용</b> 으로 바꾼 뒤 새로고침';
+    if (v === 'prompt') return '지금은 아직 여부를 물어본 적이 없습니다(촬영을 누르면 물어봅니다).';
+    if (v === 'granted') return '권한은 <b>허용됨</b> 상태입니다.';
+    return '';
+  }
+
   function openBridgeGuide() {
     var b = ST.bridge, st = b.info || {};
     var folder = st.watch_folder || '';
@@ -1688,18 +1723,27 @@
         '<br>촬영 ' + (st.shots || 0) + '컷 전송' + (b.lastErr ? ' · 마지막 오류: ' + esc(b.lastErr) : '') + '</div>'
         : '<div class="tipbox badbox"><b>🔌 아직 꺼져 있어요</b><br>아래 순서대로 한 번만 준비하면 됩니다. 지금은 <b>화면 캡처</b>로 찍힙니다(그것도 정상 동작).</div>') +
 
-      '<h3 class="sub3">한 번만 준비하면 끝</h3>' +
+      '<h3 class="sub3">준비 (한 번만)</h3>' +
       '<ol class="steps">' +
-      '<li><b>내려받기</b> — 아래 <code>run_bridge.bat</code> 과 <code>bridge.py</code> 를 같은 폴더(예: 바탕화면 <code>DSLR브릿지</code>)에 저장. (zip 한 번에 받아도 됩니다)</li>' +
+      '<li><b>내려받기</b> — 아래 <code>dslr-bridge.zip</code> (권장) 또는 <code>run_bridge.bat</code> + <code>bridge.py</code> 를 같은 폴더(예: 바탕화면 <code>DSLR브릿지</code>)에 저장</li>' +
       '<li><b>실행</b> — <code>run_bridge.bat</code> 더블 클릭 → 검은 창이 뜨면 <b>그대로 두기</b>. (파이썬이 없으면 설치 안내가 뜹니다)</li>' +
       '<li><b>카메라 연결</b> — DSLR을 USB로 연결하고 EOS Utility 실행 → <b>[원격 촬영]</b> 창을 열어 두기</li>' +
-      '<li><b>새로고침</b> — 이 페이지를 새로고침하면 위쪽에 🟢 <b>DSLR 원본 연동</b> 이 뜹니다</li>' +
       '</ol>' +
       '<div class="dlrow">' +
       '<a class="btn ghost sm" href="bridge/run_bridge.bat" download="run_bridge.bat">⬇️ run_bridge.bat</a>' +
       '<a class="btn ghost sm" href="bridge/bridge.py" download="bridge.py">⬇️ bridge.py</a>' +
-      '<a class="btn soft sm" href="bridge/dslr-bridge.zip" download="dslr-bridge.zip">⬇️ zip 한 번에</a>' +
+      '<a class="btn soft sm" href="bridge/dslr-bridge.zip" download="dslr-bridge.zip">⬇️ zip 한 번에 (권장)</a>' +
       '</div>' +
+
+      '<h3 class="sub3">쓰는 방법 2가지</h3>' +
+      '<div class="tipbox okbox"><b>① 브릿지 화면에서 촬영 (가장 확실 · 권장)</b><br>' +
+      '브릿지가 켜지면 브라우저가 <code>http://127.0.0.1:8765/</code> 를 <b>자동으로</b> 열어 줍니다. ' +
+      '그 화면에서 촬영하면 <b>크롬 권한 창이 전혀 없고</b>, 인터넷이 끊겨도 그대로 동작합니다. 북마크해 두세요.' +
+      '</div>' +
+      (IS_LOCAL
+        ? '<div class="tipbox mt okbox"><b>지금 이 화면이 바로 ①번입니다.</b> 이대로 쓰시면 됩니다 🎉</div>'
+        : '<div class="tipbox mt"><b>② 이 페이지(' + esc(location.host) + ')에서 그대로 쓰려면</b><br>' +
+        '크롬이 <b>「로컬 네트워크 접근」</b> 을 물어보면 <b>[허용]</b> 을 눌러 주세요(한 번만). ' + lnaHint() + '</div>') +
 
       '<div class="tipbox mt"><b>알아두면 좋아요</b><br>' +
       '· EOS Utility 「원격 촬영」 창이 열려 있어야 셔터가 터집니다(캐논 설명서에도 <b>Space 바 촬영</b> 지원).<br>' +

@@ -1,0 +1,424 @@
+/* JBS 포토부스 — 진양고 방송부 4컷 포토부스 */
+:root{
+  --bg:#EDF1F7;
+  --card:#FFFFFF;
+  --ink:#0F172A;
+  --ink2:#334155;
+  --muted:#5A6B82;
+  --line:#D2DCE9;
+  --line2:#E6ECF4;
+  --primary:#1D4ED8;
+  --primary-2:#1E3A8A;
+  --primary-soft:#E7EEFC;
+  --ok:#15803D;
+  --ok-soft:#E5F5EA;
+  --warn:#B45309;
+  --warn-soft:#FDF1DE;
+  --bad:#B91C1C;
+  --bad-soft:#FCE9E9;
+  --radius:16px;
+  --shadow:0 1px 2px rgba(15,23,42,.06), 0 8px 24px rgba(15,23,42,.06);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg);
+  color:var(--ink);
+  font-family:"Pretendard","Pretendard Variable","Apple SD Gothic Neo","Malgun Gothic","맑은 고딕",system-ui,-apple-system,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  font-size:16px;
+}
+button{font-family:inherit}
+input,select,textarea{font-family:inherit}
+.hidden{display:none !important}
+
+/* ---------- header ---------- */
+.app{min-height:100vh;display:flex;flex-direction:column}
+.hdr{
+  position:sticky;top:0;z-index:20;
+  display:flex;align-items:center;gap:16px;
+  padding:12px 20px;
+  background:var(--card);
+  border-bottom:1px solid var(--line);
+  box-shadow:0 1px 0 rgba(15,23,42,.03);
+}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand .mark{
+  width:38px;height:38px;border-radius:11px;flex:0 0 auto;
+  background:linear-gradient(160deg,#1D4ED8,#122B63);
+  color:#fff;display:grid;place-items:center;font-weight:800;font-size:15px;letter-spacing:.5px;
+}
+.brand b{font-size:19px;letter-spacing:-.2px;white-space:nowrap}
+.brand span.sub{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hdr .spacer{flex:1}
+.modes{display:flex;gap:6px;background:var(--bg);padding:5px;border-radius:14px;border:1px solid var(--line);min-width:0;overflow:auto}
+.modes button{
+  border:0;background:transparent;color:var(--ink2);
+  font-size:15px;font-weight:700;padding:9px 14px;border-radius:10px;cursor:pointer;white-space:nowrap;
+}
+.modes button.on{background:var(--card);color:var(--primary);box-shadow:0 1px 3px rgba(15,23,42,.12)}
+.icon-btn{
+  border:1px solid var(--line);background:var(--card);color:var(--ink2);
+  height:42px;min-width:42px;padding:0 14px;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;
+}
+.icon-btn:hover{background:#F7FAFE}
+
+/* ---------- layout ---------- */
+main{flex:1;padding:20px;max-width:1500px;width:100%;margin:0 auto}
+.split{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(340px,1fr);gap:20px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+.pad{padding:20px}
+.h{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-size:18px;font-weight:800;letter-spacing:-.2px}
+.h .pill{margin-left:auto}
+
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  height:56px;padding:0 22px;border-radius:14px;border:1px solid transparent;
+  font-size:17px;font-weight:800;cursor:pointer;white-space:nowrap;
+  transition:transform .06s ease, filter .15s ease;
+}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--primary);color:#fff;box-shadow:0 6px 16px rgba(29,78,216,.22)}
+.btn.primary:hover{filter:brightness(1.06)}
+.btn.ghost{background:var(--card);color:var(--ink);border-color:var(--line)}
+.btn.ghost:hover{background:#F7FAFE}
+.btn.soft{background:var(--primary-soft);color:var(--primary-2)}
+.btn.danger{background:var(--bad-soft);color:var(--bad);border-color:#F3C7C7}
+.btn.big{height:64px;font-size:19px;width:100%}
+.btn[disabled]{opacity:.45;cursor:not-allowed;box-shadow:none}
+.btn.sm{height:42px;padding:0 14px;font-size:14px;border-radius:11px}
+
+/* ---------- capture ---------- */
+.stage{
+  position:relative;border-radius:18px;overflow:hidden;
+  background:#0B1220;border:1px solid #0B1220;
+  aspect-ratio:3/2;display:grid;place-items:center;
+}
+.stage .ph{width:100%;height:100%;object-fit:contain;display:block}
+.stage video{
+  position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#05080F;display:block;
+}
+.stage .empty{color:#C7D2DF;text-align:center;padding:24px;line-height:1.6}
+.stage .empty .emoji{font-size:44px;display:block;margin-bottom:8px}
+
+/* 카메라를 못 열었을 때 — 화면 안에서 바로 다시 시도 */
+.camfail{
+  position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:6px;padding:24px;text-align:center;background:rgba(9,16,30,.94);color:#E7EEF9;
+}
+.camfail .emoji{font-size:38px;margin-bottom:2px}
+.camfail b{font-size:18px;letter-spacing:-.2px}
+.camfail p{margin:0;color:#AFC0D6;font-size:14px;line-height:1.6;max-width:440px}
+.camfail .row{margin-top:12px}
+.camfail .btn{height:52px;font-size:16px}
+
+/* 3초 타이머 숫자 */
+.countdown{
+  position:absolute;inset:0;z-index:4;display:grid;place-items:center;pointer-events:none;
+  font-size:clamp(80px,16vw,150px);font-weight:900;color:#fff;letter-spacing:-.04em;
+  text-shadow:0 8px 40px rgba(0,0,0,.65);
+}
+.countdown.pop{animation:cdpop .55s ease-out}
+@keyframes cdpop{from{opacity:.2;transform:scale(.55)}60%{opacity:1}to{opacity:1;transform:scale(1)}}
+
+.btn.counting{background:var(--bad);box-shadow:0 6px 16px rgba(185,28,28,.28)}
+.camsel{max-width:280px;height:42px;font-size:14px}
+
+/* 촬영 조작부 — 타이머 토글은 누르기 쉬운 알약형 */
+#paneCamera .toggle{
+  height:48px;padding:0 16px;border:1px solid var(--line);border-radius:12px;background:#F7FAFE;
+  font-size:15px;transition:background .15s ease,border-color .15s ease;
+}
+#paneCamera .toggle:has(input:checked){border-color:var(--primary);background:var(--primary-soft);color:var(--primary-2)}
+#paneCamera .toggle input{width:20px;height:20px}
+.stage .tag{
+  position:absolute;left:14px;top:14px;z-index:5;background:rgba(255,255,255,.94);color:#0F172A;
+  font-size:13px;font-weight:800;padding:7px 11px;border-radius:999px;border:1px solid rgba(15,23,42,.08)
+}
+.stage.flash::after{
+  content:"";position:absolute;inset:0;background:#fff;animation:flash .5s ease-out forwards;
+}
+@keyframes flash{from{opacity:.85}to{opacity:0}}
+
+.slots{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.slot{
+  position:relative;border-radius:14px;border:2px dashed var(--line);
+  background:#F7FAFD;aspect-ratio:3/2;display:grid;place-items:center;
+  color:var(--muted);font-weight:800;font-size:14px;overflow:hidden;
+}
+.slot.filled{border-style:solid;border-color:#C3D3E8;background:#0B1220}
+.slot img{width:100%;height:100%;object-fit:cover;display:block}
+.slot .num{
+  position:absolute;left:8px;top:8px;background:var(--primary);color:#fff;
+  width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:800;
+}
+.slot .pick{position:absolute;right:8px;bottom:8px;background:rgba(255,255,255,.95);color:#0F172A;font-size:12px;font-weight:800;padding:4px 8px;border-radius:999px}
+
+.count{
+  display:flex;align-items:center;gap:10px;font-size:15px;color:var(--ink2);font-weight:700;
+}
+.count b{font-size:26px;color:var(--primary);font-weight:900}
+.dot{width:10px;height:10px;border-radius:50%;background:#94A3B8;flex:0 0 auto}
+.dot.live{background:#16A34A;box-shadow:0 0 0 4px rgba(22,163,74,.16);animation:pulse 1.6s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
+
+.tipbox{
+  border:1px solid var(--line);background:#F8FAFE;border-radius:14px;padding:14px 16px;
+  font-size:14px;line-height:1.65;color:var(--ink2);
+}
+.tipbox b{color:var(--ink)}
+.tipbox code{background:#E9EFF9;padding:1px 6px;border-radius:6px;font-size:13px}
+
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row.between{justify-content:space-between}
+.stack{display:flex;flex-direction:column;gap:12px}
+.mt{margin-top:14px}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.tiny{font-size:12px}
+
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px;max-height:260px;overflow:auto;padding:2px}
+.thumb{
+  position:relative;border-radius:12px;overflow:hidden;border:2px solid transparent;background:#0B1220;
+  aspect-ratio:3/2;cursor:pointer;
+}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb.sel{border-color:var(--primary);box-shadow:0 0 0 3px rgba(29,78,216,.16)}
+.thumb .num{
+  position:absolute;left:6px;top:6px;background:var(--primary);color:#fff;font-size:12px;font-weight:900;
+  width:22px;height:22px;border-radius:50%;display:grid;place-items:center;
+}
+.thumb .name{position:absolute;left:0;right:0;bottom:0;background:rgba(8,15,28,.72);color:#E7EEF9;font-size:10.5px;padding:3px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------- compose ---------- */
+.compose-wrap{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;align-items:start}
+.preview{
+  background:#0B1220;border-radius:18px;padding:16px;display:grid;place-items:center;min-height:320px;
+}
+.preview canvas{
+  max-width:100%;max-height:calc(100vh - 290px);height:auto;display:block;
+  border-radius:8px;box-shadow:0 12px 32px rgba(0,0,0,.45);background:#fff;
+}
+.tools{max-height:calc(100vh - 140px);overflow:auto}
+.field{margin-bottom:18px}
+.field > label{display:block;font-size:13px;font-weight:800;color:var(--muted);margin-bottom:8px;letter-spacing:.2px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg.one{grid-template-columns:1fr}
+.seg button{
+  border:1px solid var(--line);background:var(--card);color:var(--ink2);
+  border-radius:12px;padding:11px 10px;font-size:14px;font-weight:800;cursor:pointer;text-align:center;line-height:1.3;
+}
+.seg button.on{background:var(--primary);border-color:var(--primary);color:#fff}
+.seg button small{display:block;font-size:11px;font-weight:700;opacity:.8;margin-top:2px}
+.swatches{display:flex;gap:10px;flex-wrap:wrap}
+.sw{
+  width:46px;height:46px;border-radius:12px;border:3px solid transparent;cursor:pointer;position:relative;
+  box-shadow:inset 0 0 0 1px rgba(15,23,42,.12);
+}
+.sw.on{border-color:var(--primary)}
+.sw span{position:absolute;left:-999px}
+.swlabel{font-size:12.5px;font-weight:700;color:var(--ink2);margin-top:8px}
+.inp{
+  width:100%;height:46px;border:1px solid var(--line);border-radius:12px;padding:0 12px;
+  font-size:15px;color:var(--ink);background:#fff;
+}
+.inp:focus{outline:2px solid var(--primary);outline-offset:1px;border-color:var(--primary)}
+.inp-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.toggle{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700;color:var(--ink2);cursor:pointer;user-select:none}
+.toggle input{width:20px;height:20px;accent-color:var(--primary)}
+.actions{display:grid;grid-template-columns:1fr;gap:10px;margin-top:6px}
+.out-btns{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+.out-btns .btn{min-width:0}
+
+/* ---------- modal ---------- */
+.modal{
+  position:fixed;inset:0;background:rgba(8,15,28,.55);display:none;z-index:60;
+  padding:24px;overflow:auto;
+}
+.modal.on{display:block}
+.sheet{
+  background:var(--card);border-radius:20px;max-width:620px;margin:4vh auto;padding:22px;
+  box-shadow:0 24px 60px rgba(8,15,28,.35);
+}
+.sheet h2{margin:0 0 6px;font-size:21px;letter-spacing:-.3px}
+.sheet .close{float:right}
+.qrbox{display:grid;place-items:center;gap:12px;padding:8px 0 4px}
+.qrbox canvas{width:260px;height:260px;background:#fff;border-radius:10px;border:1px solid var(--line);padding:10px}
+.linkrow{display:flex;gap:8px;align-items:center;width:100%}
+.linkrow .inp{font-size:13px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+
+/* ---------- toast ---------- */
+#toasts{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:90;display:flex;flex-direction:column;gap:8px;align-items:center}
+.toast{
+  background:#0F172A;color:#fff;padding:12px 18px;border-radius:999px;font-size:14.5px;font-weight:700;
+  box-shadow:0 10px 30px rgba(8,15,28,.35);animation:up .18s ease-out;
+}
+.toast.ok{background:#14532D}
+.toast.bad{background:#7F1D1D}
+@keyframes up{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* ---------- viewer (phone) ---------- */
+.viewer{max-width:640px;margin:0 auto;padding:18px 14px 40px}
+.viewer .vhead{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.viewer img.photo{width:100%;height:auto;display:block;border-radius:14px;box-shadow:var(--shadow);background:#fff}
+.viewer .vbtns{display:grid;gap:10px;margin-top:16px}
+
+/* ---------- print ---------- */
+#printRoot{display:none}
+@media print{
+  html,body{background:#fff !important;margin:0 !important;padding:0 !important}
+  body > *:not(#printRoot){display:none !important}
+  #printRoot{display:block !important;margin:0;padding:0;width:100%}
+  #printRoot img{display:block;width:100%;height:100%;object-fit:contain}
+}
+
+@media (max-width:1080px){
+  .split{grid-template-columns:1fr}
+  .compose-wrap{grid-template-columns:1fr}
+  .tools{max-height:none}
+  .preview canvas{max-height:none}
+}
+@media (max-width:720px){
+  main{padding:14px}
+  .stage{aspect-ratio:4/3}
+  .countdown{font-size:96px}
+  .camfail{padding:16px}
+  .camfail .emoji{font-size:30px}
+  .camfail b{font-size:16px}
+  .camfail p{font-size:13px}
+  .camfail .btn{height:48px;font-size:15px;padding:0 14px}
+  .hdr{padding:8px 10px;gap:8px;flex-wrap:wrap}
+  .hdr .spacer{display:none}
+  .brand{flex:0 1 auto;min-width:0}
+  .brand b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .brand .mark{width:30px;height:30px;font-size:11px;border-radius:9px}
+  .brand span.sub{display:none}
+  .icon-btn{height:38px;min-width:38px;padding:0 10px;font-size:14px;flex:0 0 auto;margin-left:auto;white-space:nowrap}
+  .modes{order:3;flex:1 1 100%;width:100%;justify-content:space-between}
+  .modes button{flex:1 1 0;padding:8px 4px;font-size:13.5px}
+  .btn{height:52px;font-size:16px}
+  .slots{grid-template-columns:1fr 1fr}
+  .out-btns{grid-template-columns:1fr 1fr}
+  .out-btns .btn{white-space:normal;padding:0 8px;font-size:15px;line-height:1.25}
+  .out-btns .btn:first-child{grid-column:1 / -1}
+  .inp-row{grid-template-columns:1fr}
+}
+
+/* ============================================================
+   3단계 흐름 · 디자인 프레임 · DSLR 브릿지 (2026-12-15 추가)
+   ============================================================ */
+
+/* ---------- 1단계: 촬영 화면 하나만 크게 ---------- */
+#stepCapture .capture-wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+#stepCapture .stage{
+  width:100%;height:clamp(300px,64vh,760px);aspect-ratio:auto;
+  border-radius:22px;box-shadow:0 10px 34px rgba(11,18,32,.18);
+}
+#stepCapture .stage video{object-fit:cover}
+#stepCapture .stage .ph{object-fit:contain}
+.stage .tag.right{left:auto;right:14px;font-size:14px;font-weight:900;letter-spacing:.2px}
+
+.capbar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.capstat{display:flex;align-items:center;gap:10px;min-width:0;color:var(--ink2);font-weight:700}
+.capstat span.small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.capctrl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-left:auto}
+.capctrl #btnCapture{min-width:196px;height:64px;font-size:19px}
+.pilltoggle{
+  height:56px;padding:0 16px;border:1px solid var(--line);border-radius:14px;background:var(--card);
+  font-size:15px;font-weight:800;color:var(--ink2);gap:8px;
+}
+.pilltoggle:has(input:checked){border-color:var(--primary);background:var(--primary-soft);color:var(--primary-2)}
+.pilltoggle input{width:20px;height:20px;accent-color:var(--primary)}
+.capctrl #btnToSelect{height:56px}
+.capnick{text-align:center;margin:0}
+
+/* DSLR 브릿지 — 웹캠 없이 셔터만 연동된 상태 */
+.stage .bridgeview{
+  position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:8px;padding:26px;text-align:center;color:#E7EEF9;
+  background:radial-gradient(120% 120% at 50% 0%, #12305C 0%, #091326 55%, #050A14 100%);
+}
+.stage .bridgeview .emoji{font-size:46px}
+.stage .bridgeview b{font-size:20px;letter-spacing:-.2px}
+.stage .bridgeview p{margin:0;color:#AFC0D6;font-size:13.5px;line-height:1.6;max-width:420px}
+.stage .bridgeview .tiny{color:#7E93AE;font-size:12px;margin-top:4px;max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* 셔터 대기(원본 받는 중) */
+.stage .busy{
+  position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;gap:12px;
+  background:rgba(6,12,24,.55);color:#fff;font-weight:800;font-size:16px;pointer-events:none;
+}
+.spin{width:22px;height:22px;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* 헤더 DSLR 배지 */
+.bridge-badge{
+  height:42px;padding:0 14px;border-radius:12px;font-size:14.5px;font-weight:800;cursor:pointer;white-space:nowrap;
+  border:1px solid var(--line);background:var(--card);color:var(--ink2);
+}
+.bridge-badge:hover{filter:brightness(.98)}
+.bridge-badge.on{background:var(--ok-soft);border-color:#BFE6CB;color:var(--ok)}
+.bridge-badge.off{background:#fff}
+
+/* ---------- 2단계: 사진 고르기 ---------- */
+#stepSelect .select-wrap{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;align-items:start;max-width:1500px;margin:0 auto}
+#stepSelect .pickgrid{
+  grid-template-columns:repeat(auto-fill,minmax(156px,1fr));gap:12px;max-height:none;overflow:visible;
+}
+.pickgrid .thumb{border-radius:14px;border-width:3px;border-color:#E2EAF4}
+.pickgrid .thumb.sel{border-color:var(--primary);box-shadow:0 0 0 4px rgba(29,78,216,.16)}
+.pickgrid .thumb .tonum{
+  position:absolute;left:8px;bottom:8px;background:rgba(9,15,28,.72);color:#E7EEF9;
+  font-size:11.5px;font-weight:800;padding:2px 8px;border-radius:999px;
+}
+.pickgrid .thumb .name{display:none}
+.pickgrid .thumb .pickno{
+  position:absolute;right:8px;top:8px;width:34px;height:34px;border-radius:50%;
+  background:var(--primary);color:#fff;font-size:19px;font-weight:900;display:grid;place-items:center;
+  box-shadow:0 4px 12px rgba(29,78,216,.45);
+}
+#stepSelect .side{position:sticky;top:80px}
+#stepSelect .slot .num{width:28px;height:28px;font-size:15px}
+
+/* ---------- 3단계: 프레임 타일 ---------- */
+.framegrid{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:thin}
+.ftile{
+  flex:0 0 auto;width:86px;padding:4px;border:2px solid var(--line);border-radius:12px;
+  background:var(--card);cursor:pointer;line-height:0;transition:border-color .12s ease,box-shadow .12s ease;
+}
+.ftile canvas{display:block;width:76px;height:228px;border-radius:8px;background:#0B1220}
+.ftile span{
+  display:block;line-height:1.25;font-size:10.5px;font-weight:800;color:var(--ink2);
+  margin-top:5px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:76px;
+}
+.ftile.on{border-color:var(--primary);box-shadow:0 0 0 3px rgba(29,78,216,.16)}
+.ftile:hover{border-color:#B9C9E2}
+
+/* ---------- DSLR 안내 모달 ---------- */
+.dlrow{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0}
+.sheet h3.sub3{font-size:14.5px;font-weight:900;margin:18px 0 6px;color:var(--ink)}
+ol.steps{margin:6px 0 0;padding-left:22px;font-size:14px;line-height:1.75;color:var(--ink2)}
+ol.steps li{margin-bottom:2px}
+ol.steps code,.tipbox code{font-size:12.5px}
+.tipbox.okbox{border-color:#BFE6CB;background:#F1FAF4}
+.tipbox.badbox{border-color:#F3D2A6;background:#FFF8EE}
+
+/* 2·3단계에서는 모드 탭 숨김 */
+body.focus-mode .hdr .brand span.sub{display:none}
+
+@media (max-width:1080px){
+  #stepSelect .select-wrap{grid-template-columns:1fr}
+  #stepSelect .side{position:static}
+}
+@media (max-width:720px){
+  #stepCapture .stage{height:52vh;border-radius:16px}
+  .capbar{flex-direction:column;align-items:stretch}
+  .capctrl{margin-left:0;justify-content:space-between}
+  .capctrl #btnCapture{flex:1 1 100%;min-width:0;height:58px}
+  .capctrl .pilltoggle,.capctrl #btnToSelect{flex:1 1 0;height:50px;font-size:14px;padding:0 10px}
+  .bridge-badge{height:38px;font-size:13px;padding:0 10px}
+  .pickgrid .thumb .pickno{width:28px;height:28px;font-size:16px}
+  #stepSelect .pickgrid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
+  .ftile{width:74px}
+  .ftile canvas{width:64px;height:192px}
+}

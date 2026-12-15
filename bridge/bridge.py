@@ -41,6 +41,9 @@ HTTP_TIMEOUT_HINT = 12  # 크롬 쪽에서 기다리는 시간(초) 안내용
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.path.join(HERE, 'bridge_config.json')
+WEB_DIR = os.path.join(HERE, 'app')          # 브릿지가 함께 내보내는 포토부스 화면
+REMOTE_SITE = 'https://jbs-photobooth.vercel.app/'
+WEB_FILES = ('index.html', 'app.js', 'style.css', 'qrcode.js')
 
 # ---------------------------------------------------------------- 설정
 CFG = {
@@ -120,6 +123,46 @@ def save_config():
             json.dump(data, f, ensure_ascii=False, indent=2)
     except Exception as e:
         log('설정을 저장하지 못했습니다: %s' % e, 'warn')
+
+
+# ---------------------------------------------------------------- 함께 내보내는 포토부스 화면
+def web_file_path(name):
+    """브릿지가 내보내는 화면 파일 경로 (허용된 파일만)"""
+    name = (name or '').strip('/')
+    if name in ('', 'app', 'app/'):
+        name = 'index.html'
+    if name not in WEB_FILES:
+        return None
+    return os.path.join(WEB_DIR, name)
+
+
+def sync_web(force=False):
+    """인터넷이 있으면 배포본에서 최신 화면 파일을 받아 둔다(없을 때만/force)."""
+    if not force and all(os.path.isfile(os.path.join(WEB_DIR, f)) for f in WEB_FILES):
+        return 'skip'
+    try:
+        os.makedirs(WEB_DIR, exist_ok=True)
+    except Exception:
+        return 'fail'
+    got = 0
+    for f in WEB_FILES:
+        dst = os.path.join(WEB_DIR, f)
+        if not force and os.path.isfile(dst) and os.path.getsize(dst) > 0:
+            continue
+        try:
+            import urllib.request
+            req = urllib.request.Request(REMOTE_SITE + f, headers={'User-Agent': 'JBS-Photobooth-Bridge'})
+            with urllib.request.urlopen(req, timeout=8) as r:
+                data = r.read()
+            if data:
+                with open(dst, 'wb') as out:
+                    out.write(data)
+                got += 1
+        except Exception:
+            pass
+    if got:
+        log('포토부스 화면 %d개 파일을 내려받았습니다' % got, 'ok')
+    return 'ok' if got else 'fail'
 
 
 # ---------------------------------------------------------------- 폴더 찾기
@@ -501,7 +544,9 @@ class Handler(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         p = u.path.rstrip('/') or '/'
         q = parse_qs(u.query)
-        if p == '/':
+        if p in ('/', '/app', '/index.html') or p in ('/app.js', '/style.css', '/qrcode.js'):
+            return self.serve_web(p)
+        if p == '/guide':
             return self._send(200, self._guide(), 'text/plain; charset=utf-8')
         if p == '/favicon.ico':
             return self._send(204, '', 'text/plain')
@@ -538,6 +583,36 @@ class Handler(BaseHTTPRequestHandler):
         return self._json({'ok': False, 'error': 'not_found', 'path': p}, 404)
 
     # --- 라우트 ---
+    def serve_web(self, p):
+        """포토부스 화면(같은 주소에서 열리므로 브라우저 권한 창이 필요 없습니다)"""
+        fp = web_file_path(p)
+        if not fp or not os.path.isfile(fp):
+            if not os.path.isdir(WEB_DIR):
+                return self._send(404,
+                    '포토부스 화면 파일이 없습니다.\n'
+                    '인터넷이 되는 곳에서 브릿지를 한 번 실행하면 자동으로 받아 옵니다.\n'
+                    '또는 https://jbs-photobooth.vercel.app/ 에서 화면을 열고 브릿지를 함께 쓰세요.\n',
+                    'text/plain; charset=utf-8')
+            return self._send(404, 'not found', 'text/plain; charset=utf-8')
+        ext = os.path.splitext(fp)[1].lower()
+        ctype = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+                 '.css': 'text/css; charset=utf-8'}.get(ext, 'application/octet-stream')
+        try:
+            with open(fp, 'rb') as f:
+                data = f.read()
+        except Exception as e:
+            return self._send(500, str(e), 'text/plain; charset=utf-8')
+        self.send_response(200)
+        self.send_header('Content-Type', ctype)
+        self.send_header('Content-Length', str(len(data)))
+        self.send_header('Cache-Control', 'no-cache')
+        self._cors()
+        self.end_headers()
+        try:
+            self.wfile.write(data)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
     def status(self):
         folder = CFG['folder']
         exists = os.path.isdir(folder)
@@ -677,6 +752,8 @@ class Handler(BaseHTTPRequestHandler):
         return (
             'JBS 포토부스 · DSLR 셔터 브릿지 v%s (실행 중)\n'
             '----------------------------------------------------\n'
+            '포토부스 화면 : http://127.0.0.1:%d/   ← 이 주소로 열면 권한 창 없이 바로 동작\n'
+            '안내          : http://127.0.0.1:%d/guide\n'
             '감시 폴더 : %s\n'
             '셔터 방식 : %s\n'
             '포트      : http://127.0.0.1:%d\n'
@@ -687,7 +764,7 @@ class Handler(BaseHTTPRequestHandler):
             '/calibrate?delay=5   마우스 위치를 셔터 버튼으로 저장(보조)\n'
             '----------------------------------------------------\n'
             '이 창은 켜 둔 채로 두세요. 닫으면 연동이 끊깁니다(촬영은 화면 캡처로 자동 전환).\n'
-            % (VERSION, CFG['folder'], CFG['trigger'], CFG['port'])
+            % (VERSION, CFG['port'], CFG['port'], CFG['folder'], CFG['trigger'], CFG['port'])
         )
 
 
@@ -705,7 +782,8 @@ def startup_banner(port):
         '============================================================',
         '  감시 폴더 : ' + CFG['folder'],
         '  셔터 방식 : ' + CFG['trigger'] + (' (%s 키)' % CFG['key'] if CFG['trigger'] == 'key' else ''),
-        '  주소      : http://127.0.0.1:%d' % port,
+        '  포토부스 화면 : http://127.0.0.1:%d/   <-- 이 주소로 열면 바로 촬영' % port,
+        '  촬영 페이지   : https://jbs-photobooth.vercel.app/ (크롬이 로컬 네트워크 허용을 물으면 [허용])',
         '------------------------------------------------------------',
         '  이제 크롬에서 https://jbs-photobooth.vercel.app/ 을 열면',
         '  상단에 「🟢 DSLR 셔터 연동됨」 배지가 뜹니다.',
@@ -735,6 +813,8 @@ def main(argv=None):
     ap.add_argument('--mock-delay', type=float, default=None, help='--mock 저장 지연(초)')
     ap.add_argument('--timeout', type=float, default=None, help='사진 대기 시간(초, 기본 4)')
     ap.add_argument('--click', help='trigger=click 일 때 좌표 "x,y"')
+    ap.add_argument('--update-web', action='store_true', help='포토부스 화면을 배포본에서 새로 받기')
+    ap.add_argument('--no-open', action='store_true', help='시작할 때 브라우저를 자동으로 열지 않기')
     args = ap.parse_args(argv)
 
     try:  # 윈도우 콘솔 한글 깨짐 방지
@@ -781,6 +861,13 @@ def main(argv=None):
     if CFG['trigger'] != 'mock' and not _is_windows():
         log('이 컴퓨터는 윈도우가 아닙니다 → 셔터는 --mock 으로만 테스트됩니다', 'warn')
 
+    # 화면 파일이 없으면 내려받기 (인터넷 필요, 실패해도 브릿지는 정상 동작)
+    if args.update_web or not os.path.isdir(WEB_DIR):
+        try:
+            sync_web(force=args.update_web)
+        except Exception:
+            pass
+
     startup_banner(CFG['port'])
     try:
         httpd = Server(('127.0.0.1', int(CFG['port'])), Handler)
@@ -789,6 +876,23 @@ def main(argv=None):
         log('이미 브릿지가 켜져 있거나 다른 프로그램이 쓰고 있습니다. 창을 닫고 다시 실행해 보세요.', 'warn')
         return 1
     log('브릿지 시작 — http://127.0.0.1:%d/status' % CFG['port'], 'ok')
+    if not os.path.isfile(os.path.join(WEB_DIR, 'index.html')):
+        log('포토부스 화면 파일이 아직 없습니다 (인터넷 되는 곳에서 한 번 실행하면 자동으로 받아 옵니다)', 'warn')
+    else:
+        log('포토부스 화면 준비됨 — http://127.0.0.1:%d/' % CFG['port'], 'ok')
+
+    if not args.no_open:
+        def _open():
+            time.sleep(0.8)
+            url = 'http://127.0.0.1:%d/' % CFG['port']
+            try:
+                if _is_windows() or sys.platform == 'darwin':
+                    import webbrowser
+                    webbrowser.open(url)
+                    log('브라우저에서 포토부스 화면을 열었습니다: ' + url, 'ok')
+            except Exception:
+                pass
+        threading.Thread(target=_open, daemon=True).start()
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

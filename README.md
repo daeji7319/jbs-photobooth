@@ -32,16 +32,29 @@
 
 ### 준비 (한 번만)
 
-1. `run_bridge.bat` + `bridge.py` 를 같은 폴더에 저장 (앱의 `🔌 DSLR 연동` 창에서 내려받기, 또는 `bridge/dslr-bridge.zip`)
+1. `dslr-bridge.zip` 을 내려받아 압축을 풀기 (앱의 `🔌 DSLR 연동` 창 또는 `bridge/dslr-bridge.zip`)
 2. `run_bridge.bat` 더블 클릭 → 검은 창이 뜨면 **그대로 두기**
    - 파이썬이 없으면 설치 안내가 뜨고 python.org 가 열립니다. 설치 시 **"Add python.exe to PATH"** 체크
 3. DSLR을 USB로 연결 → **EOS Utility** 실행 → `[원격 촬영]` 창 열기
-4. 앱을 새로고침 → 헤더에 **🟢 DSLR 원본 연동** 배지 표시
+4. 브라우저가 자동으로 여는 **`http://127.0.0.1:8765/`** 화면에서 촬영 (아래 ①)
+
+### 쓰는 방법 2가지
+
+| | 방법 | 특징 |
+|---|---|---|
+| **① 권장** | 브릿지가 켜지면 자동으로 열리는 **`http://127.0.0.1:8765/`** 에서 촬영 | 브릿지가 앱 화면까지 함께 내보내므로 **크롬 권한 창이 없고**, 인터넷이 끊겨도 동작. 북마크 권장 |
+| ② | 배포 주소(`https://jbs-photobooth.vercel.app/`)에서 그대로 쓰기 | 크롬이 **「로컬 네트워크 접근」** 을 물으면 **허용**(한 번). 막았다면 주소창 왼쪽 아이콘 → 로컬 네트워크 접근 → 허용 |
+
+- ②는 크롬 138+ 부터 공개 https 페이지 → `127.0.0.1` 요청에 권한이 필요합니다(브라우저가 물어보면 허용). 앱은 이 상태를 감지해 배지에 `🔌 DSLR 연동 (권한)` 과 안내 문구를 띄웁니다.
+- ① 화면에서 만든 **QR 주소는 항상 공개 주소**(`https://jbs-photobooth.vercel.app/?p=…`)라 폰에서 그대로 열립니다.
+- 브릿지는 첫 실행 때 배포본에서 화면 파일(`index.html`·`app.js`·`style.css`·`qrcode.js`)을 `app/` 폴더로 받아 두고, 그 뒤로는 그것을 씁니다(`--update-web` 으로 갱신, 인터넷 없어도 동작).
 
 ### 브릿지 API (참고)
 
 | 주소 | 설명 |
 |---|---|
+| `GET /` | **포토부스 화면**(브릿지가 함께 내보내는 `app/`) |
+| `GET /guide` | 브릿지 안내문(터미널 없이 상태 확인) |
 | `GET /status` | `{ok, version, watch_folder, os, trigger, shots …}` — 앱이 자동 감지 |
 | `GET·POST /snap` | 셔터 + 원본 수신 → `{ok:true, image:"data:image/jpeg;base64,…", filename, size, took}` / 실패 시 `{ok:false, error:"shutter_timeout" …}` |
 | `POST /set_folder` | `{"folder":"C:\\Users\\me\\Pictures\\EOS Utility"}` 감시 폴더 변경 |
@@ -95,8 +108,8 @@
 
 ## 6. 현장 체크리스트 (축제 당일)
 
-1. 크롬으로 https://jbs-photobooth.vercel.app/ 열기 (북마크 권장)
-2. **고화질 원본으로 찍으려면**: 카메라 USB 연결 → EOS Utility `원격 촬영` 창 열기 → `run_bridge.bat` 실행 → 새로고침 → `🟢 DSLR 원본 연동` 확인
+1. **고화질 원본으로 찍기**: 카메라 USB 연결 → EOS Utility `원격 촬영` 창 열기 → `run_bridge.bat` 실행
+   → 자동으로 열리는 **http://127.0.0.1:8765/** 화면을 쓰면 됩니다(이 주소를 북마크). 배포 주소를 쓸 거면 크롬의 「로컬 네트워크 접근」을 **허용**
 3. (처음 한 번) `🔌 DSLR 연동` 창에서 **감시 폴더**가 EOS Utility 저장 위치와 같은지 확인
 4. `⚙️ 설정`에서 **목표 매수(10장)** 와 문구·날짜(`2026.12.24`) 확인
 5. 3장 정도 시험 촬영 → 고르기 → 합성 → **인쇄 미리보기에서 잘림 없는지** 확인 → `새 세션`
@@ -109,6 +122,7 @@
 - `style.css` — 스타일(고대비 라이트 테마, 큰 버튼)
 - `app.js` — 촬영·브릿지 연동·프레임 드로잉·합성·인쇄·QR·뷰어
 - `qrcode.js` — QR 생성 라이브러리(MIT)
-- `bridge/bridge.py` — DSLR 셔터 브릿지(파이썬 표준 라이브러리만)
+- `bridge/bridge.py` — DSLR 셔터 브릿지(파이썬 표준 라이브러리만) + 앱 화면 서빙
 - `bridge/run_bridge.bat` — 윈도우 더블클릭 실행
-- `bridge/dslr-bridge.zip` — 위 두 파일 묶음
+- `bridge/app/` — 브릿지와 함께 배포되는 화면 파일 사본
+- `bridge/dslr-bridge.zip` — 위 묶음(앱 변경 후 `python3 tools/build-bridge-bundle.py` 로 다시 만들기)
