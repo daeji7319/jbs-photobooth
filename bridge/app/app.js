@@ -595,7 +595,7 @@
     }
     if (el.queueHint) {
       el.queueHint.textContent = ST.photos.length > 4
-        ? '사진이 ' + ST.photos.length + '장 있어요. 마음에 드는 4장을 누른 순서대로 골라 주세요.'
+        ? (ST.photos.length + '장 중 마음에 드는 4장을 누른 순서대로 골라 주세요.')
         : '마음에 드는 사진 4장을 누른 순서대로 골라 주세요.';
     }
   }
