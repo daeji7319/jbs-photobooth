@@ -763,7 +763,8 @@
   /* --- DSLR 브릿지 연결 확인 --- */
   /* 크롬 「로컬 네트워크 접근」 권한 상태 (공개 https 페이지 → 127.0.0.1 요청에 필요) */
   async function lnaState() {
-    if (IS_LOCAL) return 'granted';
+    // 브릿지 화면이거나 이미 로컬 주소로 열린 페이지면 권한 자체가 필요 없다
+    if (IS_LOCAL || /^(127\.0\.0\.1|localhost)$/i.test(location.hostname)) return 'granted';
     try {
       if (navigator.permissions && navigator.permissions.query) {
         var st = await navigator.permissions.query({ name: 'local-network-access' });
