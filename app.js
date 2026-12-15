@@ -1330,6 +1330,7 @@
   function startAuto() {
     if (ST.mode !== 'camera' || ST.step !== 'capture') return;
     if (ST.auto.on) { stopAuto(true); return; }
+    if (ST.counting) cancelCountdown(true);   // 1장 촬영 타이머가 돌고 있으면 정리하고 시작
     if (!ST.bridge.on) {
       if (!ST.camStream || ST.camState !== 'live') {
         startCam();
@@ -1353,7 +1354,8 @@
       if (ST.photos.length >= autoTarget()) { autoDone(); return; }
       if (ST.step !== 'capture' || ST.mode !== 'camera') { stopAuto(false); return; }
       var ok = await countdownP(CD_SEC);
-      if (!ST.auto.on || token !== ST.auto.token || !ok) return;
+      if (!ST.auto.on || token !== ST.auto.token) return;
+      if (!ok) { stopAuto(false); return; }   // 카운트다운이 시작되지 못했으면 멈춘 채로 남지 않게
       var got = await captureOnce();
       if (!ST.auto.on || token !== ST.auto.token) return;
       updateCaptureBtn();
