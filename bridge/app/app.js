@@ -802,13 +802,8 @@
       clearTimeout(to);
       ST.bridge.checking = false;
       lnaState().then(function (v) {
-        var changed = ST.bridge.lna !== v;
         ST.bridge.lna = v;
-        if (changed && !ST.bridge.on && (v === 'prompt' || v === 'denied')) {
-          toast(v === 'denied'
-            ? '크롬이 로컬 네트워크 접근을 막고 있어요 — 주소창 왼쪽 아이콘에서 허용해 주세요'
-            : '브릿지를 쓰려면 크롬이 묻는 「로컬 네트워크 접근」을 허용해 주세요', 'bad');
-        }
+        updateBridgeUI();
       }).catch(function () { });
       renderStage();
       updateProgress();
