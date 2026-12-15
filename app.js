@@ -134,7 +134,7 @@
 
   /* ---------------- settings ---------------- */
   var DEFAULTS = {
-    layout: 'strip', frame: 'xmas', filter: 'none', mirror: false,
+    layout: 'strip', frame: 'xmas', filter: 'none', beauty: 'natural', mirror: false,
     showDate: true, cutline: true,
     newOnly: true, autoSelect: true, target: 10, beep: true, skipPrintGuide: false,
     timer: false
@@ -188,6 +188,233 @@
     film: { name: '필름', css: 'sepia(.22) saturate(.92) contrast(1.12) brightness(1.03)' },
     clear: { name: '맑음', css: 'saturate(1.14) brightness(1.07) contrast(1.02)' }
   };
+
+  /* ============================================================
+     ✨ 뷰티 보정 — 틱톡·인생네컷 느낌 (색감과 별도로 조합)
+       · 피부결 : 피부 크로마 마스크 + 경계(눈·눈썹·머리카락) 보존 스무딩
+       · 톤업   : 그림자·중간톤을 부드럽게 들어올리는 톤 커브(뽀얀 느낌)
+       · 글로우 : 넓게 퍼진 밝기를 스크린 블렌드 (링라이트 켠 느낌)
+       · 생기   : 피부 영역만 살짝 따뜻하게 + 채도 미세 보정
+       · 18MP 원본은 장변 1600px 작업본으로 줄여 처리, (사진ID|강도) 단위 캐시
+     ============================================================ */
+  var BEAUTY = {
+    order: ['off', 'natural', 'glow'],
+    levels: {
+      off: { name: '끄기' },
+      natural: {
+        name: '자연스럽게', smooth: 0.78, radius: 3.4, edgeLo: 16, edgeHi: 58,
+        lift: 1.13, glow: 0.048, glowR: 0.030, sat: 1.050, warm: 0.030
+      },
+      glow: {
+        name: '화사하게', smooth: 0.95, radius: 5.0, edgeLo: 14, edgeHi: 52,
+        lift: 1.21, glow: 0.082, glowR: 0.024, sat: 1.075, warm: 0.035
+      }
+    },
+    cache: new Map(),   // 'ph3|natural' -> canvas
+    pending: {},        // 계산 중인 작업
+    limit: 16,
+    LONG: 1600         // 작업 해상도 (장변)
+  };
+
+  function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+  function smoothstep(a, b, x) { var t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); }
+
+  /* 원본 → 작업 해상도 캔버스 (절반씩 줄여 계단·무아레 방지) */
+  function beautyBase(im) {
+    var sw = im.naturalWidth || im.width, sh = im.naturalHeight || im.height;
+    var long = Math.max(sw, sh);
+    var k = long > BEAUTY.LONG ? BEAUTY.LONG / long : 1;
+    var w = Math.max(1, Math.round(sw * k)), h = Math.max(1, Math.round(sh * k));
+    var cur = im, cw = sw, ch = sh;
+    while (cw > w * 2 && ch > h * 2) {
+      var half = document.createElement('canvas');
+      half.width = Math.max(1, Math.round(cw / 2));
+      half.height = Math.max(1, Math.round(ch / 2));
+      var hg = half.getContext('2d');
+      hg.imageSmoothingEnabled = true; hg.imageSmoothingQuality = 'high';
+      hg.drawImage(cur, 0, 0, half.width, half.height);
+      cur = half; cw = half.width; ch = half.height;
+    }
+    var cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    var g = cv.getContext('2d', { willReadFrequently: true });
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(cur, 0, 0, w, h);
+    return cv;
+  }
+
+  /* 박스 블러 (running sum) — 두 번 돌려 가우시안 근사 */
+  function boxBlur(src, w, h, r) {
+    var n = w * h, tmp = new Float32Array(n), out = new Uint8Array(n);
+    var win = r * 2 + 1, inv = 1 / win;
+    var x, y, k, sum, row, xa, xb, ya, yb, v;
+    for (y = 0; y < h; y++) {
+      row = y * w; sum = 0;
+      for (k = -r; k <= r; k++) sum += src[row + (k < 0 ? 0 : k > w - 1 ? w - 1 : k)];
+      for (x = 0; x < w; x++) {
+        tmp[row + x] = sum * inv;
+        xa = x - r; xb = x + r + 1;
+        sum += src[row + (xb > w - 1 ? w - 1 : xb)] - src[row + (xa < 0 ? 0 : xa)];
+      }
+    }
+    for (x = 0; x < w; x++) {
+      sum = 0;
+      for (k = -r; k <= r; k++) sum += tmp[(k < 0 ? 0 : k > h - 1 ? h - 1 : k) * w + x];
+      for (y = 0; y < h; y++) {
+        v = sum * inv;
+        out[y * w + x] = v < 0 ? 0 : v > 255 ? 255 : v;
+        ya = y - r; yb = y + r + 1;
+        sum += tmp[(yb > h - 1 ? h - 1 : yb) * w + x] - tmp[(ya < 0 ? 0 : ya) * w + x];
+      }
+    }
+    return out;
+  }
+  function blur2(src, w, h, r) { return boxBlur(boxBlur(src, w, h, r), w, h, r); }
+
+  /* 실제 보정 — 작업 해상도 캔버스를 돌려준다 */
+  function beautyApply(im, cfg) {
+    var cv = beautyBase(im);
+    var w = cv.width, h = cv.height, n = w * h;
+    var g = cv.getContext('2d', { willReadFrequently: true });
+    var id = g.getImageData(0, 0, w, h);
+    var d = id.data;
+    var Y = new Uint8Array(n), MR = new Uint8Array(n), MG = new Uint8Array(n), MB = new Uint8Array(n);
+    var skin = new Uint8Array(n);
+    var i, p, r, gr, b, yv, cb, cr, dx, dy, e, sk, ch, mx, mn;
+
+    /* 1) 채널·휘도·피부 마스크 */
+    for (i = 0, p = 0; i < n; i++, p += 4) {
+      r = d[p]; gr = d[p + 1]; b = d[p + 2];
+      MR[i] = r; MG[i] = gr; MB[i] = b;
+      yv = 0.299 * r + 0.587 * gr + 0.114 * b;
+      Y[i] = yv;
+      cb = 128 - 0.168736 * r - 0.331264 * gr + 0.5 * b;
+      cr = 128 + 0.5 * r - 0.418688 * gr - 0.081312 * b;
+      dx = (cb - 107) / 26; dy = (cr - 152) / 24;
+      e = dx * dx + dy * dy;
+      sk = 1 - smoothstep(0.55, 1.5, e);
+      if (sk > 0) {
+        mx = r > gr ? (r > b ? r : b) : (gr > b ? gr : b);
+        mn = r < gr ? (r < b ? r : b) : (gr < b ? gr : b);
+        ch = mx - mn;
+        sk *= smoothstep(9, 24, ch);            // 회색 벽·옷 제외
+        sk *= smoothstep(0.06, 0.16, yv / 255); // 머리카락·눈썹(어두움) 제외
+        sk *= 1 - smoothstep(0.96, 1.0, yv / 255);
+      }
+      skin[i] = sk <= 0 ? 0 : sk >= 1 ? 255 : (sk * 255) | 0;
+    }
+
+    /* 2) 경계 맵 — 눈·입·머리카락·옷 경계는 스무딩에서 뺀다 (초점 유지) */
+    var grad = new Uint8Array(n);
+    var x1, y1, xm, xp, ym, yp, gx, gy, gm;
+    for (y1 = 0; y1 < h; y1++) {
+      ym = y1 > 0 ? y1 - 1 : 0; yp = y1 < h - 1 ? y1 + 1 : h - 1;
+      for (x1 = 0; x1 < w; x1++) {
+        xm = x1 > 0 ? x1 - 1 : 0; xp = x1 < w - 1 ? x1 + 1 : w - 1;
+        gx = (Y[ym * w + xp] + 2 * Y[y1 * w + xp] + Y[yp * w + xp]) -
+             (Y[ym * w + xm] + 2 * Y[y1 * w + xm] + Y[yp * w + xm]);
+        gy = (Y[yp * w + xm] + 2 * Y[yp * w + x1] + Y[yp * w + xp]) -
+             (Y[ym * w + xm] + 2 * Y[ym * w + x1] + Y[ym * w + xp]);
+        gm = Math.sqrt(gx * gx + gy * gy) * 0.25;
+        grad[y1 * w + x1] = gm > 255 ? 255 : gm;
+      }
+    }
+
+    /* 3) 피부 스무딩 알파 (마스크 × 경계 보존 × 강도) — 알파 자체를 살짝 부드럽게 */
+    var alpha = new Uint8Array(n);
+    for (i = 0; i < n; i++) {
+      if (!skin[i]) continue;
+      var keep = 1 - smoothstep(cfg.edgeLo, cfg.edgeHi, grad[i]);
+      if (keep <= 0) continue;
+      alpha[i] = ((skin[i] / 255) * keep * cfg.smooth * 255) | 0;
+    }
+    alpha = blur2(alpha, w, h, 2);
+
+    var rad = Math.max(1, Math.round(cfg.radius * (w / 1200)));
+    var sR = blur2(MR, w, h, rad), sG = blur2(MG, w, h, rad), sB = blur2(MB, w, h, rad);
+    var wideR = Math.max(4, Math.round(w * cfg.glowR));
+    var gY = blur2(Y, w, h, wideR);
+
+    /* 4) 톤 커브 (그림자·중간톤 리프트) */
+    var lut = new Uint8Array(256);
+    for (var v = 0; v < 256; v++) {
+      lut[v] = Math.round(clamp01(1 - Math.pow(1 - v / 255, cfg.lift)) * 255);
+    }
+
+    /* 5) 합성 — 스무딩 → 톤업 → 글로우 → 생기 → 채도 */
+    for (i = 0, p = 0; i < n; i++, p += 4) {
+      r = MR[i]; gr = MG[i]; b = MB[i];
+      var a = alpha[i] / 255;
+      if (a > 0.002) {
+        r += (sR[i] - r) * a; gr += (sG[i] - gr) * a; b += (sB[i] - b) * a;
+      }
+      yv = 0.299 * r + 0.587 * gr + 0.114 * b;
+      var ty = lut[yv < 0 ? 0 : yv > 255 ? 255 : (yv | 0)];
+      if (ty > yv) {
+        var kk = ty / (yv + 1);
+        r *= kk; gr *= kk; b *= kk;
+      }
+      var gv = gY[i] * cfg.glow;
+      if (gv > 0.5) {
+        r = 255 - (255 - r) * (255 - gv) / 255;
+        gr = 255 - (255 - gr) * (255 - gv) / 255;
+        b = 255 - (255 - b) * (255 - gv) / 255;
+      }
+      var sw2 = (skin[i] / 255) * cfg.warm;
+      if (sw2 > 0.002) { r += sw2 * 16; b -= sw2 * 14; }
+      yv = 0.299 * r + 0.587 * gr + 0.114 * b;
+      r = yv + (r - yv) * cfg.sat; gr = yv + (gr - yv) * cfg.sat; b = yv + (b - yv) * cfg.sat;
+      /* 하이라이트는 부드럽게 눌러 하얗게 날리는 느낌을 줄인다 */
+      if (r > 236) r = 236 + (r - 236) * 0.55;
+      if (gr > 236) gr = 236 + (gr - 236) * 0.55;
+      if (b > 236) b = 236 + (b - 236) * 0.55;
+      d[p] = r; d[p + 1] = gr; d[p + 2] = b; d[p + 3] = 255;
+    }
+    g.putImageData(id, 0, 0);
+    return cv;
+  }
+
+  function beautyRemember(key, cv) {
+    BEAUTY.cache.set(key, cv);
+    while (BEAUTY.cache.size > BEAUTY.limit) {
+      var first = BEAUTY.cache.keys().next().value;
+      BEAUTY.cache.delete(first);
+    }
+  }
+
+  /* 사진 + 강도 → 보정 캔버스. 아직 계산 전이면 원본(im)을 바로 주고,
+     계산이 끝나면 onReady()로 다시 그리게 한다 (첫 화면이 멈추지 않게) */
+  function beautySource(p, im, level, onReady) {
+    var cfg = BEAUTY.levels[level];
+    if (!cfg || level === 'off') return im;
+    var key = p.id + '|' + level;
+    if (BEAUTY.cache.has(key)) {
+      var hit = BEAUTY.cache.get(key);
+      BEAUTY.cache.delete(key); BEAUTY.cache.set(key, hit);   // 최근 사용으로 올림
+      return hit;
+    }
+    if (!BEAUTY.pending[key]) {
+      BEAUTY.pending[key] = new Promise(function (res, rej) {
+        setTimeout(function () {
+          try { res(beautyApply(im, cfg)); } catch (e) { rej(e); }
+        }, 16);
+      }).then(function (cv) {
+        delete BEAUTY.pending[key];
+        beautyRemember(key, cv);
+        if (onReady) onReady();
+        return cv;
+      }, function (e) {
+        delete BEAUTY.pending[key];
+        console.warn('뷰티 보정을 건너뜁니다', e);
+        if (onReady) onReady();
+        return im;
+      });
+    }
+    return im;
+  }
+
+  function beautyClear() { BEAUTY.cache.clear(); BEAUTY.pending = {}; }
+
   var LAYOUTS = {
     strip: { name: '2×6 세로 4컷', sub: '표준 스트립', w: 1200, h: 3600, pw: 2, ph: 6 },
     dual: { name: '4×6 두 장', sub: '2×6 스트립 2장 나란히', w: 2400, h: 3600, pw: 4, ph: 6 },
@@ -220,6 +447,8 @@
     share: null,
     sig: null,
     autoJumped: false,
+    admin: false,     // 관리자 모드 (새로고침하면 꺼짐) — 켜야 폴더 감시·파일 올리기 탭이 보인다
+    auto: { on: false, token: 0, timer: null },   // 연속 촬영
     bridge: {
       on: false, info: null, busy: false, checking: false,
       shots: 0, lastErr: null, timer: null, failCount: 0
@@ -236,10 +465,10 @@
       'stageState', 'stageDot', 'emptyTitle', 'emptySub', 'camTip',
       'camFail', 'camFailTitle', 'camFailMsg', 'btnCamRetry', 'btnCamToUpload', 'countdown', 'timerToggle',
       'stepCapture', 'stepSelect', 'stepCompose', 'canvas', 'layoutSeg', 'framegrid', 'frameName',
-      'filterSeg', 'mirror', 'cutline',
+      'filterSeg', 'beautySeg', 'mirror', 'cutline',
       'btnPrint', 'btnPng', 'btnQr', 'btnBack', 'btnNext', 'modal', 'modalBody', 'btnSettings',
       'viewer', 'viewerImg', 'btnSave', 'viewerInfo', 'appRoot', 'printImg', 'pageStyle',
-      'queueHint', 'bridgeBadge', 'customFrameInput', 'modeBtns'].forEach(function (id) { el[id] = document.getElementById(id); });
+      'queueHint', 'bridgeBadge', 'customFrameInput', 'modeBtns', 'btnCapture1', 'autoPill'].forEach(function (id) { el[id] = document.getElementById(id); });
   }
 
   /* ============================================================
@@ -362,10 +591,13 @@
         : '찍은 사진 고르기 →';
     }
     if (el.camTip) {
-      el.camTip.textContent = ST.bridge.on
-        ? '지금은 DSLR 원본으로 찍습니다 — 버튼을 누르면 실제 카메라 셔터가 터져요.'
-        : '촬영 버튼(또는 스페이스바)을 누르면 한 장씩 찍혀요. ' + target + '장을 채우면 사진 고르기 화면으로 넘어갑니다.';
+      el.camTip.textContent = ST.auto.on
+        ? '🎬 3초마다 자동으로 찍고 있어요 — ⏹️ 촬영 중단을 누르면 멈춥니다.'
+        : (ST.bridge.on
+          ? '🎬 연속 촬영을 누르면 3초 간격으로 ' + target + '장이 자동으로 찍힙니다 (DSLR 실제 셔터).'
+          : '🎬 연속 촬영을 누르면 3초 간격으로 ' + target + '장이 자동으로 찍힙니다. 📷 1장 촬영(또는 스페이스바)으로 한 장씩도 찍을 수 있어요.');
     }
+    if (el.autoPill && ST.auto.on) el.autoPill.textContent = '🎬 자동 촬영 ' + Math.min(ST.photos.length, target) + ' / ' + target;
   }
 
   /* 촬영 화면(#stage)은 세 모드가 함께 쓴다 */
@@ -404,7 +636,8 @@
       el.emptySub.textContent = '아래 📤 사진 파일 고르기로 사진을 넣어 주세요';
     }
 
-    if (still) el.stageTag.textContent = '방금 찍은 컷';
+    if (ST.auto.on) el.stageTag.textContent = still ? '🎬 자동 촬영 · 방금 찍은 컷' : '🎬 자동 촬영 중';
+    else if (still) el.stageTag.textContent = '방금 찍은 컷';
     else if (cam) el.stageTag.textContent = live ? (ST.bridge.on ? '● 라이브 · DSLR 원본' : '● 라이브') : (ST.bridge.on ? 'DSLR 연동' : (failed ? '카메라 꺼짐' : '연결 중'));
     else el.stageTag.textContent = ST.lastPhoto ? ST.lastPhoto.name : '대기 중';
 
@@ -433,7 +666,7 @@
     if (ST.mode === 'camera') {
       ST.still = true;
       clearTimeout(ST.stillTimer);
-      ST.stillTimer = setTimeout(function () { ST.still = false; renderStage(); }, 1100);
+      ST.stillTimer = setTimeout(function () { ST.still = false; renderStage(); }, ST.auto.on ? 800 : 1100);
     }
     renderStage();
   }
@@ -487,6 +720,7 @@
     if (ST.photos.length < need) { return; }
     if (ST.autoJumped) return;
     ST.autoJumped = true;
+    if (ST.auto.on) stopAuto(false);
     toast(ST.photos.length + '장 찼어요! 마음에 드는 4컷을 골라 주세요', 'ok');
     setTimeout(function () { if (ST.step === 'capture') enterSelect(); }, 900);
   }
@@ -495,11 +729,12 @@
      3단계 화면 전환
      ============================================================ */
   function goStep(step) {
+    if (step !== 'capture' && ST.auto.on) stopAuto(false);
     ST.step = step;
     el.stepCapture.classList.toggle('hidden', step !== 'capture');
     el.stepSelect.classList.toggle('hidden', step !== 'select');
     el.stepCompose.classList.toggle('hidden', step !== 'compose');
-    el.modeBtns.classList.toggle('hidden', step !== 'capture');
+    applyAdmin();
     document.body.classList.toggle('focus-mode', step !== 'capture');
     window.scrollTo(0, 0);
     if (step === 'capture') { renderStage(); updateProgress(); }
@@ -516,8 +751,17 @@
 
   /* ============================================================
      모드: 카메라 / 폴더 감시 / 파일 올리기
+       · 기본은 카메라만 — 상단 탭은 관리자 모드에서만 보인다
      ============================================================ */
-  function setMode(m) {
+  function applyAdmin() {
+    var show = !!ST.admin && ST.step === 'capture';
+    if (el.modeBtns) el.modeBtns.classList.toggle('hidden', !show);
+    document.body.classList.toggle('admin-mode', !!ST.admin && ST.step === 'capture');
+  }
+
+  function setMode(m, force) {
+    if (ST.auto.on) stopAuto(false);
+    if (!ST.admin && !force && m !== 'camera') m = 'camera';   // 학생 키오스크: 카메라 화면만
     if (ST.mode !== m) { ST.still = false; clearTimeout(ST.stillTimer); }
     ST.mode = m;
     $$('#modeBtns button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-mode') === m); });
@@ -717,20 +961,23 @@
 
   /* --- 촬영: 브릿지(실제 셔터) or 화면 캡처 --- */
   function captureCam() {
-    var v = el.camVideo;
-    if (!v || !v.videoWidth) {
-      toast('카메라 화면이 아직 준비되지 않았어요', 'bad');
-      if (ST.camState !== 'live') startCam();
-      return;
-    }
-    var c = document.createElement('canvas');
-    c.width = v.videoWidth; c.height = v.videoHeight;
-    c.getContext('2d').drawImage(v, 0, 0);
-    c.toBlob(function (b) {
-      if (!b) return;
-      var f = new File([b], 'cam_' + stamp() + '.jpg', { type: 'image/jpeg' });
-      addPhotos([{ name: f.name, file: f }]);
-    }, 'image/jpeg', 0.94);
+    return new Promise(function (res) {
+      var v = el.camVideo;
+      if (!v || !v.videoWidth) {
+        toast('카메라 화면이 아직 준비되지 않았어요', 'bad');
+        if (ST.camState !== 'live') startCam();
+        res(false); return;
+      }
+      var c = document.createElement('canvas');
+      c.width = v.videoWidth; c.height = v.videoHeight;
+      c.getContext('2d').drawImage(v, 0, 0);
+      c.toBlob(function (b) {
+        if (!b) { res(false); return; }
+        var f = new File([b], 'cam_' + stamp() + '.jpg', { type: 'image/jpeg' });
+        addPhotos([{ name: f.name, file: f }]);
+        res(true);
+      }, 'image/jpeg', 0.94);
+    });
   }
 
   function setBusy(on, text) {
@@ -763,11 +1010,11 @@
         ST.bridge.shots++;
         ST.bridge.lastErr = null;
         toast('📸 DSLR 원본 ' + Math.round(blob.size / 1024) + 'KB 들어왔어요', 'ok');
-        return;
+        return true;
       }
-      bridgeFail(j && j.error, j && j.message);
+      return bridgeFail(j && j.error, j && j.message);
     } catch (e) {
-      bridgeFail('network', e && e.message);
+      return bridgeFail('network', e && e.message);
     } finally {
       clearTimeout(to);
       ST.bridge.busy = false;
@@ -787,11 +1034,12 @@
     }[code] || (msg || 'DSLR 촬영에 실패했어요');
     if (el.camVideo && el.camVideo.videoWidth) {
       toast(text + ' · 화면 캡처로 대신 찍습니다', 'bad');
-      captureCam();
-    } else {
-      toast(text, 'bad');
+      bridgeProbe(true);
+      return captureCam();
     }
+    toast(text, 'bad');
     bridgeProbe(true);
+    return Promise.resolve(false);
   }
 
   /* --- DSLR 브릿지 연결 확인 --- */
@@ -882,17 +1130,27 @@
     updateProgress();
   }
 
-  /* --- 타이머 촬영 --- */
+  /* --- 촬영 조작: 1장 / 연속 자동 --- */
+  function autoTarget() { return Math.max(4, Number(S.target) || 10); }
+
   function updateCaptureBtn() {
     if (!el.btnCapture) return;
-    if (ST.counting) {
+    if (ST.auto.on) {
+      el.btnCapture.textContent = '⏹️ 촬영 중단';
+      el.btnCapture.classList.add('counting');
+    } else if (ST.counting) {
       el.btnCapture.textContent = '⏹ 취소';
       el.btnCapture.classList.add('counting');
-      return;
+    } else {
+      el.btnCapture.classList.remove('counting');
+      if (ST.bridge.busy) el.btnCapture.textContent = '📷 원본 받는 중…';
+      else el.btnCapture.textContent = '🎬 연속 촬영 시작 (3초 간격)';
     }
-    el.btnCapture.classList.remove('counting');
-    if (ST.bridge.busy) { el.btnCapture.textContent = '📷 원본 받는 중…'; return; }
-    el.btnCapture.textContent = S.timer ? '⏱️ 3초 뒤 촬영' : '📷 바로 촬영';
+    if (el.btnCapture1) el.btnCapture1.classList.toggle('hidden', !!ST.auto.on);
+    if (el.autoPill) {
+      el.autoPill.classList.toggle('hidden', !ST.auto.on);
+      el.autoPill.textContent = '🎬 자동 촬영 ' + Math.min(ST.photos.length, autoTarget()) + ' / ' + autoTarget();
+    }
   }
 
   function tick() {
@@ -908,29 +1166,32 @@
     } catch (e) { }
   }
 
-  function startCountdown(sec) {
-    if (ST.counting) return;
-    ST.counting = true;
-    var n = sec;
+  var CD = { done: null, n: 0 };
+  function showCd(n) {
+    if (!el.countdown) return;
     el.countdown.textContent = String(n);
     el.countdown.classList.remove('hidden', 'pop');
     void el.countdown.offsetWidth;
     el.countdown.classList.add('pop');
-    updateCaptureBtn();
     tick();
+  }
+
+  /* 카운트다운 시작. done(ok) 이 있으면 숫자가 다 떨어진 뒤 takePhoto 대신 그것을 부른다 */
+  function startCountdown(sec, done) {
+    if (ST.counting) return false;
+    ST.counting = true;
+    CD.n = sec; CD.done = done || null;
+    showCd(sec);
+    updateCaptureBtn();
     ST.cdTimer = setInterval(function () {
-      n -= 1;
-      if (n > 0) {
-        el.countdown.textContent = String(n);
-        el.countdown.classList.remove('pop');
-        void el.countdown.offsetWidth;
-        el.countdown.classList.add('pop');
-        tick();
-      } else {
-        finishCountdown();
-        takePhoto();
-      }
+      CD.n -= 1;
+      if (CD.n > 0) { showCd(CD.n); return; }
+      var fin = CD.done; CD.done = null;
+      finishCountdown();
+      if (fin) fin(true);
+      else takePhoto();
     }, 1000);
+    return true;
   }
 
   function finishCountdown() {
@@ -945,10 +1206,12 @@
     updateCaptureBtn();
   }
 
-  function cancelCountdown() {
+  function cancelCountdown(silent) {
     if (!ST.counting) return;
+    var fin = CD.done; CD.done = null;
     finishCountdown();
-    toast('촬영을 취소했어요');
+    if (fin) fin(false);
+    if (!silent && !ST.auto.on) toast('촬영을 취소했어요');
   }
 
   function takePhoto() {
@@ -956,8 +1219,10 @@
     captureCam();
   }
 
+  /* 한 장 촬영 (보조 버튼·스페이스바) */
   function shoot() {
     if (ST.mode !== 'camera' || ST.step !== 'capture') return;
+    if (ST.auto.on) { stopAuto(true); return; }
     if (ST.counting) { cancelCountdown(); return; }
     if (ST.bridge.busy) { toast('앞 컷 원본을 받는 중이에요'); return; }
     if (!ST.bridge.on) {
@@ -966,6 +1231,74 @@
     }
     if (!S.timer) { takePhoto(); return; }
     startCountdown(3);
+  }
+
+  /* --- 🎬 연속 자동 촬영: 3초 카운트다운 → 촬영 → 잠깐 확인 → 다시 3초 --- */
+  function sleepMs(ms) {
+    return new Promise(function (res) { ST.auto.timer = setTimeout(res, ms); });
+  }
+  function countdownP(sec) {
+    return new Promise(function (res) {
+      if (!startCountdown(sec, function (ok) { res(!!ok); })) res(false);
+    });
+  }
+  async function captureOnce() {
+    if (ST.bridge.on) return await snapBridge();
+    return await captureCam();
+  }
+
+  function startAuto() {
+    if (ST.mode !== 'camera' || ST.step !== 'capture') return;
+    if (ST.auto.on) { stopAuto(true); return; }
+    if (!ST.bridge.on) {
+      if (!ST.camStream || ST.camState !== 'live') {
+        startCam();
+        toast('카메라를 켜는 중이에요 — 잠시 뒤 다시 눌러 주세요');
+        return;
+      }
+      if (!el.camVideo.videoWidth) { toast('카메라 화면이 아직 준비되지 않았어요', 'bad'); return; }
+    }
+    ST.auto.on = true;
+    ST.auto.token += 1;
+    ST.autoJumped = false;
+    clearTimeout(ST.auto.timer);
+    updateCaptureBtn(); renderStage();
+    toast('🎬 3초 간격으로 ' + autoTarget() + '장을 찍어요', 'ok');
+    autoLoop(ST.auto.token);
+  }
+
+  async function autoLoop(token) {
+    while (ST.auto.on && token === ST.auto.token) {
+      if (ST.photos.length >= autoTarget()) { autoDone(); return; }
+      if (ST.step !== 'capture' || ST.mode !== 'camera') { stopAuto(false); return; }
+      var ok = await countdownP(3);
+      if (!ST.auto.on || token !== ST.auto.token || !ok) return;
+      var got = await captureOnce();
+      if (!ST.auto.on || token !== ST.auto.token) return;
+      updateCaptureBtn();
+      if (ST.photos.length >= autoTarget()) { autoDone(); return; }
+      // 사진이 들어오면 바로 다음 3초 카운트다운 — 방금 찍은 컷은 플래시·정지 화면으로 잠깐 보인다
+      if (!got) await sleepMs(250);
+    }
+  }
+
+  function autoDone() {
+    if (!ST.auto.on) return;
+    ST.auto.on = false;
+    ST.auto.token += 1;
+    clearTimeout(ST.auto.timer);
+    updateCaptureBtn(); renderStage();
+    toast('🎬 ' + ST.photos.length + '장 다 찍었어요! 마음에 드는 4컷을 골라 주세요', 'ok');
+  }
+
+  function stopAuto(byUser) {
+    if (!ST.auto.on) return;
+    ST.auto.on = false;
+    ST.auto.token += 1;
+    clearTimeout(ST.auto.timer);
+    if (ST.counting) cancelCountdown(true);
+    updateCaptureBtn(); renderStage();
+    if (byUser) toast('연속 촬영을 멈췄어요 · ' + ST.photos.length + '장 찍음');
   }
 
   /* ============================================================
@@ -1767,11 +2100,17 @@
     var imgs = [];
     for (var i = 0; i < 4; i++) {
       var p = ids[i] ? photoById(ids[i]) : null;
-      if (p) { try { imgs.push(await loadImg(p.url)); } catch (e) { imgs.push(null); } }
+      if (p) {
+        try {
+          var im = await loadImg(p.url);
+          // ✨ 뷰티 보정 — 아직 계산 전이면 원본으로 바로 그리고, 끝나면 다시 그린다
+          imgs.push(beautySource(p, im, S.beauty, scheduleRender));
+        } catch (e) { imgs.push(null); }
+      }
       else imgs.push(null);
     }
     var opt = {
-      frame: S.frame, filter: S.filter, mirror: S.mirror,
+      frame: S.frame, filter: S.filter, mirror: S.mirror, beauty: S.beauty,
       showDate: S.showDate, dateText: todayStr()
     };
     if (S.layout === 'grid') {
@@ -1790,7 +2129,7 @@
     } else {
       drawStrip(ctx, 0, 0, L.w, L.h, imgs, opt);
     }
-    ST.sig = JSON.stringify([S.layout, S.frame, S.filter, S.mirror, FIXED.title, FIXED.brand, S.showDate, opt.dateText, S.cutline, ids]);
+    ST.sig = JSON.stringify([S.layout, S.frame, S.filter, S.beauty, S.mirror, FIXED.title, FIXED.brand, S.showDate, opt.dateText, S.cutline, ids]);
   }
 
   var renderTimer = null;
@@ -1810,9 +2149,12 @@
     goStep('select');
   }
   function newSession() {
+    if (ST.auto.on) stopAuto(false);
+    ST.admin = false;               // 다음 팀은 다시 일반(키오스크) 모드로
     ST.photos.forEach(function (p) { URL.revokeObjectURL(p.url); });
     ST.photos = []; ST.selected = []; ST.seq = 0; ST.autoJumped = false;
     ST.imgs = {};
+    beautyClear();
     ST.lastPhoto = null;
     ST.still = false;
     clearTimeout(ST.stillTimer);
@@ -2100,6 +2442,8 @@
         return '<button data-target="' + n + '" class="' + (Number(S.target) === n ? 'on' : '') + '">' + n + '장</button>';
       }).join('') +
       '</div><p class="tiny muted" style="margin:6px 0 0">이 매수를 채우면 4컷 고르기 화면으로 넘어갑니다.</p></div>' +
+      '<div class="tipbox mt"><b>🔐 관리자 모드</b><br>켜면 위쪽에 <b>📷 사진 촬영 · 📁 폴더 감시 · 📤 파일 올리기</b> 탭이 나타납니다. 기본은 꺼짐(학생 키오스크 화면).' +
+      '<label class="toggle" style="margin-top:10px"><input type="checkbox" id="setAdmin" ' + (ST.admin ? 'checked' : '') + '> 관리자 모드 켜기</label></div>' +
       '<div class="stack">' +
       '<label class="toggle"><input type="checkbox" id="setAuto" ' + (S.autoSelect ? 'checked' : '') + '> 다 찍으면 자동으로 사진 고르기 화면으로</label>' +
       '<label class="toggle"><input type="checkbox" id="setNewOnly" ' + (S.newOnly ? 'checked' : '') + '> 폴더 감시: 새로 들어온 사진만 잡기</label>' +
@@ -2115,6 +2459,16 @@
     );
     $('#btnCloseSet').addEventListener('click', closeModal);
     $('#setAuto').addEventListener('change', function () { S.autoSelect = this.checked; saveSettings(); });
+    $('#setAdmin').addEventListener('change', function () {
+      ST.admin = this.checked;
+      applyAdmin();
+      if (ST.admin) {
+        toast('🔐 관리자 모드 — 위쪽 탭에서 폴더 감시 · 파일 올리기를 고를 수 있어요', 'ok');
+      } else {
+        setMode('camera');
+        toast('일반 모드로 돌아왔어요 · 카메라 촬영 화면만 보입니다');
+      }
+    });
     $('#setNewOnly').addEventListener('change', function () { S.newOnly = this.checked; saveSettings(); });
     $('#setBeep').addEventListener('change', function () { S.beep = this.checked; saveSettings(); });
     $$('#setTargetSeg button').forEach(function (btn) {
@@ -2231,6 +2585,21 @@
       });
     });
 
+    // ✨ 뷰티 보정 — 색감과 별도, 기본 '자연스럽게'
+    if (el.beautySeg) {
+      if (BEAUTY.order.indexOf(S.beauty) < 0) S.beauty = 'natural';
+      el.beautySeg.innerHTML = BEAUTY.order.map(function (k) {
+        return '<button data-beauty="' + k + '" class="' + (k === S.beauty ? 'on' : '') + '">' + BEAUTY.levels[k].name + '</button>';
+      }).join('');
+      $$('[data-beauty]', el.beautySeg).forEach(function (b) {
+        b.addEventListener('click', function () {
+          S.beauty = b.getAttribute('data-beauty');
+          $$('[data-beauty]', el.beautySeg).forEach(function (x) { x.classList.toggle('on', x === b); });
+          saveSettings(); scheduleRender();
+        });
+      });
+    }
+
     el.mirror.checked = !!S.mirror;
     el.mirror.addEventListener('change', function () { S.mirror = el.mirror.checked; saveSettings(); scheduleRender(); });
 
@@ -2306,7 +2675,13 @@
       b.addEventListener('click', function () { setMode(b.getAttribute('data-mode')); });
     });
     var qm = new URLSearchParams(location.search).get('mode');
-    setMode(['camera', 'folder', 'upload'].indexOf(qm) >= 0 ? qm : 'camera');
+    if (qm && qm !== 'camera' && ['camera', 'folder', 'upload'].indexOf(qm) >= 0) {
+      ST.admin = true;                       // 주소로 폴더·업로드 모드를 열면 관리자 모드로
+      setMode(qm, true);
+    } else {
+      setMode('camera');
+    }
+    applyAdmin();
     el.timerToggle.checked = !!S.timer;
     updateCaptureBtn();
     updateProgress();
@@ -2331,8 +2706,9 @@
       el.fileInput.value = '';
     });
 
-    // 카메라
-    el.btnCapture.addEventListener('click', shoot);
+    // 카메라 — 메인 버튼은 연속 촬영, 보조 버튼은 1장
+    el.btnCapture.addEventListener('click', startAuto);
+    if (el.btnCapture1) el.btnCapture1.addEventListener('click', shoot);
     el.btnCamRetry.addEventListener('click', function () { startCam(ST.camDeviceId || undefined); });
     el.btnCamToUpload.addEventListener('click', function () {
       setMode('upload');
@@ -2450,7 +2826,9 @@
       _scan: scan, _startPoll: startPoll, setMode: setMode, shoot: shoot, startCam: startCam, captureCam: captureCam,
       renderStage: renderStage, goStep: goStep, enterSelect: enterSelect, togglePick: togglePick,
       bridgeProbe: bridgeProbe, snapBridge: snapBridge, drawFrameTile: drawFrameTile, pickFrame: pickFrame,
-      bridgeFail: bridgeFail
+      bridgeFail: bridgeFail,
+      startAuto: startAuto, stopAuto: stopAuto, autoTarget: autoTarget, applyAdmin: applyAdmin,
+      BEAUTY: BEAUTY, beautyApply: beautyApply, beautySource: beautySource
     };
   }
 

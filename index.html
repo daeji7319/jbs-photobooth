@@ -73,9 +73,11 @@
           <div class="capstat">
             <span class="dot" id="stageDot"></span>
             <span class="small" id="stageState">카메라를 켜는 중…</span>
+            <span class="autopill hidden" id="autoPill">🎬 자동 촬영 0 / 10</span>
           </div>
           <div class="capctrl">
-            <button class="btn primary" id="btnCapture">📷 바로 촬영</button>
+            <button class="btn primary" id="btnCapture">🎬 연속 촬영 시작 (3초 간격)</button>
+            <button class="btn soft" id="btnCapture1">📷 1장 촬영</button>
             <label class="toggle pilltoggle"><input type="checkbox" id="timerToggle"> ⏱️ 3초 타이머</label>
             <button class="btn soft" id="btnToSelect" disabled>찍은 사진 고르기 →</button>
           </div>
@@ -105,7 +107,7 @@
           </div>
         </div>
 
-        <p class="small muted capnick" id="camTip">촬영 버튼(스페이스바)을 누르면 한 장씩 찍혀요. 10장을 채우면 사진 고르기 화면으로 넘어갑니다.</p>
+        <p class="small muted capnick" id="camTip">🎬 연속 촬영을 누르면 3초 간격으로 10장이 자동으로 찍혀요. 10장을 채우면 사진 고르기 화면으로 넘어갑니다.</p>
       </div>
     </section>
 
@@ -173,6 +175,12 @@
           <div class="field">
             <label>색감</label>
             <div class="seg" id="filterSeg" style="grid-template-columns:repeat(4,1fr)"></div>
+          </div>
+
+          <div class="field">
+            <label>✨ 뷰티 보정 <span class="tiny muted" style="font-weight:800">피부결 · 톤업</span></label>
+            <div class="seg" id="beautySeg" style="grid-template-columns:repeat(3,1fr)"></div>
+            <p class="tiny muted" style="margin:6px 0 0">눈·눈썹·머리카락은 그대로 두고 <b>피부결만</b> 매끈하게, 인생네컷 조명처럼 <b>톤은 뽀얗게</b> 올려요. 어떤 색감·프레임과도 같이 쓸 수 있어요.</p>
           </div>
 
           <div class="field">

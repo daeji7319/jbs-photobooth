@@ -336,6 +336,15 @@ main{flex:1;padding:20px;max-width:1500px;width:100%;margin:0 auto}
 .pilltoggle:has(input:checked){border-color:var(--primary);background:var(--primary-soft);color:var(--primary-2)}
 .pilltoggle input{width:20px;height:20px;accent-color:var(--primary)}
 .capctrl #btnToSelect{height:56px}
+.capctrl #btnCapture1{height:56px;font-size:15px;white-space:nowrap}
+/* 자동 연속 촬영 중 표시 */
+.autopill{
+  display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;
+  background:var(--primary-soft);color:var(--primary-2);border:1px solid rgba(29,78,216,.22);
+  font-size:13px;font-weight:900;letter-spacing:.1px;white-space:nowrap;
+  animation:autopulse 1.6s ease-in-out infinite;
+}
+@keyframes autopulse{0%,100%{box-shadow:0 0 0 0 rgba(29,78,216,.30)}50%{box-shadow:0 0 0 6px rgba(29,78,216,0)}}
 .capnick{text-align:center;margin:0}
 
 /* DSLR 브릿지 — 웹캠 없이 셔터만 연동된 상태 */
@@ -434,7 +443,9 @@ body.focus-mode .hdr .brand span.sub{display:none}
   .capbar{flex-direction:column;align-items:stretch}
   .capctrl{margin-left:0;justify-content:space-between}
   .capctrl #btnCapture{flex:1 1 100%;min-width:0;height:58px}
+  .capctrl #btnCapture1{flex:1 1 0;height:50px;font-size:14px;padding:0 10px}
   .capctrl .pilltoggle,.capctrl #btnToSelect{flex:1 1 0;height:50px;font-size:14px;padding:0 10px}
+  .autopill{height:26px;font-size:12px;padding:0 9px}
   .bridge-badge{height:38px;font-size:13px;padding:0 10px}
   .pickgrid .thumb .pickno{width:28px;height:28px;font-size:16px}
   #stepSelect .pickgrid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
