@@ -303,3 +303,122 @@ main{flex:1;padding:20px;max-width:1500px;width:100%;margin:0 auto}
   .out-btns .btn:first-child{grid-column:1 / -1}
   .inp-row{grid-template-columns:1fr}
 }
+
+/* ============================================================
+   3단계 흐름 · 디자인 프레임 · DSLR 브릿지 (2026-12-15 추가)
+   ============================================================ */
+
+/* ---------- 1단계: 촬영 화면 하나만 크게 ---------- */
+#stepCapture .capture-wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+#stepCapture .stage{
+  width:100%;height:clamp(300px,64vh,760px);aspect-ratio:auto;
+  border-radius:22px;box-shadow:0 10px 34px rgba(11,18,32,.18);
+}
+#stepCapture .stage video{object-fit:cover}
+#stepCapture .stage .ph{object-fit:contain}
+.stage .tag.right{left:auto;right:14px;font-size:14px;font-weight:900;letter-spacing:.2px}
+
+.capbar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.capstat{display:flex;align-items:center;gap:10px;min-width:0;color:var(--ink2);font-weight:700}
+.capstat span.small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.capctrl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-left:auto}
+.capctrl #btnCapture{min-width:196px;height:64px;font-size:19px}
+.pilltoggle{
+  height:56px;padding:0 16px;border:1px solid var(--line);border-radius:14px;background:var(--card);
+  font-size:15px;font-weight:800;color:var(--ink2);gap:8px;
+}
+.pilltoggle:has(input:checked){border-color:var(--primary);background:var(--primary-soft);color:var(--primary-2)}
+.pilltoggle input{width:20px;height:20px;accent-color:var(--primary)}
+.capctrl #btnToSelect{height:56px}
+.capnick{text-align:center;margin:0}
+
+/* DSLR 브릿지 — 웹캠 없이 셔터만 연동된 상태 */
+.stage .bridgeview{
+  position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:8px;padding:26px;text-align:center;color:#E7EEF9;
+  background:radial-gradient(120% 120% at 50% 0%, #12305C 0%, #091326 55%, #050A14 100%);
+}
+.stage .bridgeview .emoji{font-size:46px}
+.stage .bridgeview b{font-size:20px;letter-spacing:-.2px}
+.stage .bridgeview p{margin:0;color:#AFC0D6;font-size:13.5px;line-height:1.6;max-width:420px}
+.stage .bridgeview .tiny{color:#7E93AE;font-size:12px;margin-top:4px;max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* 셔터 대기(원본 받는 중) */
+.stage .busy{
+  position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;gap:12px;
+  background:rgba(6,12,24,.55);color:#fff;font-weight:800;font-size:16px;pointer-events:none;
+}
+.spin{width:22px;height:22px;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* 헤더 DSLR 배지 */
+.bridge-badge{
+  height:42px;padding:0 14px;border-radius:12px;font-size:14.5px;font-weight:800;cursor:pointer;white-space:nowrap;
+  border:1px solid var(--line);background:var(--card);color:var(--ink2);
+}
+.bridge-badge:hover{filter:brightness(.98)}
+.bridge-badge.on{background:var(--ok-soft);border-color:#BFE6CB;color:var(--ok)}
+.bridge-badge.off{background:#fff}
+
+/* ---------- 2단계: 사진 고르기 ---------- */
+#stepSelect .select-wrap{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;align-items:start;max-width:1500px;margin:0 auto}
+#stepSelect .pickgrid{
+  grid-template-columns:repeat(auto-fill,minmax(156px,1fr));gap:12px;max-height:none;overflow:visible;
+}
+.pickgrid .thumb{border-radius:14px;border-width:3px;border-color:#E2EAF4}
+.pickgrid .thumb.sel{border-color:var(--primary);box-shadow:0 0 0 4px rgba(29,78,216,.16)}
+.pickgrid .thumb .tonum{
+  position:absolute;left:8px;bottom:8px;background:rgba(9,15,28,.72);color:#E7EEF9;
+  font-size:11.5px;font-weight:800;padding:2px 8px;border-radius:999px;
+}
+.pickgrid .thumb .name{display:none}
+.pickgrid .thumb .pickno{
+  position:absolute;right:8px;top:8px;width:34px;height:34px;border-radius:50%;
+  background:var(--primary);color:#fff;font-size:19px;font-weight:900;display:grid;place-items:center;
+  box-shadow:0 4px 12px rgba(29,78,216,.45);
+}
+#stepSelect .side{position:sticky;top:80px}
+#stepSelect .slot .num{width:28px;height:28px;font-size:15px}
+
+/* ---------- 3단계: 프레임 타일 ---------- */
+.framegrid{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:thin}
+.ftile{
+  flex:0 0 auto;width:86px;padding:4px;border:2px solid var(--line);border-radius:12px;
+  background:var(--card);cursor:pointer;line-height:0;transition:border-color .12s ease,box-shadow .12s ease;
+}
+.ftile canvas{display:block;width:76px;height:228px;border-radius:8px;background:#0B1220}
+.ftile span{
+  display:block;line-height:1.25;font-size:10.5px;font-weight:800;color:var(--ink2);
+  margin-top:5px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:76px;
+}
+.ftile.on{border-color:var(--primary);box-shadow:0 0 0 3px rgba(29,78,216,.16)}
+.ftile:hover{border-color:#B9C9E2}
+
+/* ---------- DSLR 안내 모달 ---------- */
+.dlrow{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0}
+.sheet h3.sub3{font-size:14.5px;font-weight:900;margin:18px 0 6px;color:var(--ink)}
+ol.steps{margin:6px 0 0;padding-left:22px;font-size:14px;line-height:1.75;color:var(--ink2)}
+ol.steps li{margin-bottom:2px}
+ol.steps code,.tipbox code{font-size:12.5px}
+.tipbox.okbox{border-color:#BFE6CB;background:#F1FAF4}
+.tipbox.badbox{border-color:#F3D2A6;background:#FFF8EE}
+
+/* 2·3단계에서는 모드 탭 숨김 */
+body.focus-mode .hdr .brand span.sub{display:none}
+
+@media (max-width:1080px){
+  #stepSelect .select-wrap{grid-template-columns:1fr}
+  #stepSelect .side{position:static}
+}
+@media (max-width:720px){
+  #stepCapture .stage{height:52vh;border-radius:16px}
+  .capbar{flex-direction:column;align-items:stretch}
+  .capctrl{margin-left:0;justify-content:space-between}
+  .capctrl #btnCapture{flex:1 1 100%;min-width:0;height:58px}
+  .capctrl .pilltoggle,.capctrl #btnToSelect{flex:1 1 0;height:50px;font-size:14px;padding:0 10px}
+  .bridge-badge{height:38px;font-size:13px;padding:0 10px}
+  .pickgrid .thumb .pickno{width:28px;height:28px;font-size:16px}
+  #stepSelect .pickgrid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
+  .ftile{width:74px}
+  .ftile canvas{width:64px;height:192px}
+}
