@@ -126,7 +126,7 @@ main{flex:1;padding:20px;max-width:1500px;width:100%;margin:0 auto}
 
 /* 촬영 조작부 — 타이머 토글은 누르기 쉬운 알약형 */
 #paneCamera .toggle{
-  height:48px;padding:0 16px;border:1px solid var(--line);border-radius:12px;background:#fff;
+  height:48px;padding:0 16px;border:1px solid var(--line);border-radius:12px;background:#F7FAFE;
   font-size:15px;transition:background .15s ease,border-color .15s ease;
 }
 #paneCamera .toggle:has(input:checked){border-color:var(--primary);background:var(--primary-soft);color:var(--primary-2)}
