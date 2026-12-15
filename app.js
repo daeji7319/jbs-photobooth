@@ -1,7 +1,7 @@
 /* ============================================================
    JBS 포토부스 — 진양고 방송부 4컷 포토부스
    1) 촬영: 카메라(웹캠·캡처보드) 또는 DSLR 브릿지(실제 셔터 + 18MP 원본)
-   2) 사진 고르기: 10장 중 마음에 드는 4컷을 누른 순서대로
+   2) 사진 고르기: 7장 중 마음에 드는 4컷을 누른 순서대로
    3) 합성: 레이아웃·프레임·색감·문구 → 인쇄 / PNG / QR
    ============================================================ */
 (function () {
@@ -136,17 +136,35 @@
   var DEFAULTS = {
     layout: 'strip', frame: 'xmas', filter: 'none', beauty: 'natural', mirror: false,
     showDate: true, cutline: true,
-    newOnly: true, autoSelect: true, target: 10, beep: true, skipPrintGuide: false,
+    newOnly: true, autoSelect: true, target: 7, beep: true, skipPrintGuide: false,
     timer: false
   };
-  var SET_KEY = 'pb:settings:v2';   // v2: 크리스마스 기본 + 문구 고정(이전 저장값과 분리)
+  var TARGET_CHOICES = [4, 6, 7, 8, 10, 12];   // 기본 7장 = 7장 중 4장 고르기
+  var SET_KEY = 'pb:settings:v3';   // v3: 기본 촬영 매수를 7장으로 (v2→v3 이전값 자동 이월)
+  var OLD_KEYS = ['pb:settings:v2'];
   function loadSettings() {
     var s = {};
+    var fresh = false;
     try { s = JSON.parse(localStorage.getItem(SET_KEY) || '{}') || {}; } catch (e) { s = {}; }
+    if (!localStorage.getItem(SET_KEY)) {
+      fresh = true;
+      // v2에 저장해 둔 값(프레임·문구·보정 등)은 그대로 이어받는다
+      for (var i = 0; i < OLD_KEYS.length; i++) {
+        try {
+          var old = JSON.parse(localStorage.getItem(OLD_KEYS[i]) || 'null');
+          if (old && typeof old === 'object') {
+            for (var k in DEFAULTS) if ((k in old) && !(k in s)) s[k] = old[k];
+            break;
+          }
+        } catch (e) { }
+      }
+      if (Number(s.target) === 10) s.target = 7;   // 예전 기본값(10장)만 새 기본 7장으로
+    }
     var out = {};
-    for (var k in DEFAULTS) out[k] = (k in s) ? s[k] : DEFAULTS[k];
-    if ([4, 6, 8, 10, 12].indexOf(Number(out.target)) < 0) out.target = 10;
+    for (var d in DEFAULTS) out[d] = (d in s) ? s[d] : DEFAULTS[d];
+    if (TARGET_CHOICES.indexOf(Number(out.target)) < 0) out.target = DEFAULTS.target;
     out.target = Number(out.target);
+    if (fresh) { try { localStorage.setItem(SET_KEY, JSON.stringify(out)); } catch (e) { } }
     return out;
   }
   var S = loadSettings();
@@ -448,7 +466,8 @@
     sig: null,
     autoJumped: false,
     admin: false,     // 관리자 모드 (새로고침하면 꺼짐) — 켜야 폴더 감시·파일 올리기 탭이 보인다
-    auto: { on: false, token: 0, timer: null },   // 연속 촬영
+    auto: { on: false, token: 0, timer: null, res: null },   // 연속 촬영
+    review: { on: false, n: 0, total: 0 },                   // 컷 사이 2초 — 방금 찍은 컷 보여 주는 중
     bridge: {
       on: false, info: null, busy: false, checking: false,
       shots: 0, lastErr: null, timer: null, failCount: 0
@@ -468,7 +487,8 @@
       'filterSeg', 'beautySeg', 'mirror', 'cutline',
       'btnPrint', 'btnPng', 'btnQr', 'btnBack', 'btnNext', 'modal', 'modalBody', 'btnSettings',
       'viewer', 'viewerImg', 'btnSave', 'viewerInfo', 'appRoot', 'printImg', 'pageStyle',
-      'queueHint', 'bridgeBadge', 'customFrameInput', 'modeBtns', 'btnCapture1', 'autoPill'].forEach(function (id) { el[id] = document.getElementById(id); });
+      'queueHint', 'bridgeBadge', 'customFrameInput', 'modeBtns', 'btnCapture1', 'autoPill',
+      'stageReview', 'restBar'].forEach(function (id) { el[id] = document.getElementById(id); });
   }
 
   /* ============================================================
@@ -582,7 +602,7 @@
 
   /* 1단계: 촬영 진행 표시 */
   function updateProgress() {
-    var target = Math.max(4, Number(S.target) || 10);
+    var target = autoTarget();
     if (el.shotProgress) el.shotProgress.textContent = ST.photos.length + ' / ' + target;
     if (el.btnToSelect) {
       el.btnToSelect.disabled = ST.photos.length < 4;
@@ -591,11 +611,13 @@
         : '찍은 사진 고르기 →';
     }
     if (el.camTip) {
-      el.camTip.textContent = ST.auto.on
-        ? '🎬 3초마다 자동으로 찍고 있어요 — ⏹️ 촬영 중단을 누르면 멈춥니다.'
-        : (ST.bridge.on
-          ? '🎬 연속 촬영을 누르면 3초 간격으로 ' + target + '장이 자동으로 찍힙니다 (DSLR 실제 셔터).'
-          : '🎬 연속 촬영을 누르면 3초 간격으로 ' + target + '장이 자동으로 찍힙니다. 📷 1장 촬영(또는 스페이스바)으로 한 장씩도 찍을 수 있어요.');
+      el.camTip.textContent = ST.review.on
+        ? '📸 방금 찍은 컷을 2초 동안 보여 주고 있어요 — 끝나면 다시 라이브 화면으로 돌아가 다음 카운트다운이 시작됩니다.'
+        : (ST.auto.on
+          ? '🎬 5초 카운트다운 → 찍기 → 2초 쉬기로 ' + target + '장을 찍고 있어요 — ⏹️ 촬영 중단을 누르면 멈춥니다.'
+          : (ST.bridge.on
+            ? '🎬 연속 촬영을 누르면 5초 카운트다운으로 ' + target + '장을 찍어요 · 컷마다 방금 찍은 사진을 2초 보여 줍니다 (DSLR 실제 셔터).'
+            : '🎬 연속 촬영을 누르면 5초 카운트다운으로 ' + target + '장을 찍어요 · 컷마다 방금 찍은 사진을 2초 보여 줍니다. 📷 1장 촬영(또는 스페이스바)으로 한 장씩도 찍을 수 있어요.'));
     }
     if (el.autoPill && ST.auto.on) el.autoPill.textContent = '🎬 자동 촬영 ' + Math.min(ST.photos.length, target) + ' / ' + target;
   }
@@ -636,7 +658,7 @@
       el.emptySub.textContent = '아래 📤 사진 파일 고르기로 사진을 넣어 주세요';
     }
 
-    if (ST.auto.on) el.stageTag.textContent = still ? '🎬 자동 촬영 · 방금 찍은 컷' : '🎬 자동 촬영 중';
+    if (ST.auto.on) el.stageTag.textContent = still ? (ST.review.on ? '🎬 자동 촬영 · 2초 쉬는 중' : '🎬 자동 촬영 · 방금 찍은 컷') : '🎬 자동 촬영 중';
     else if (still) el.stageTag.textContent = '방금 찍은 컷';
     else if (cam) el.stageTag.textContent = live ? (ST.bridge.on ? '● 라이브 · DSLR 원본' : '● 라이브') : (ST.bridge.on ? 'DSLR 연동' : (failed ? '카메라 꺼짐' : '연결 중'));
     else el.stageTag.textContent = ST.lastPhoto ? ST.lastPhoto.name : '대기 중';
@@ -657,18 +679,23 @@
     el.stageDot.classList.toggle('live', on);
   }
 
+  /* 방금 찍은 컷을 stage 에 잠깐 띄운다 (ms 동안 유지) */
+  function holdStill(ms) {
+    if (!ST.lastPhoto) return;
+    ST.still = true;
+    clearTimeout(ST.stillTimer);
+    ST.stillTimer = setTimeout(function () { ST.still = false; renderStage(); }, ms);
+    renderStage();
+  }
+
   function flashStage(p) {
     if (!p) return;
     ST.lastPhoto = p;
     el.stage.classList.remove('flash');
     void el.stage.offsetWidth;
     el.stage.classList.add('flash');
-    if (ST.mode === 'camera') {
-      ST.still = true;
-      clearTimeout(ST.stillTimer);
-      ST.stillTimer = setTimeout(function () { ST.still = false; renderStage(); }, ST.auto.on ? 800 : 1100);
-    }
-    renderStage();
+    if (ST.mode === 'camera') holdStill(ST.auto.on ? 900 : 1100);
+    else renderStage();
   }
 
   var AC = null;
@@ -716,7 +743,8 @@
 
   function maybeAutoSelect() {
     if (ST.step !== 'capture' || !S.autoSelect) return;
-    var need = ST.mode === 'camera' ? Math.max(4, Number(S.target) || 10) : 4;
+    if (ST.auto.on) return;   // 연속 촬영 중에는 마지막 컷을 2초 보여 준 뒤 autoDone 이 넘긴다
+    var need = ST.mode === 'camera' ? autoTarget() : 4;
     if (ST.photos.length < need) { return; }
     if (ST.autoJumped) return;
     ST.autoJumped = true;
@@ -1131,7 +1159,7 @@
   }
 
   /* --- 촬영 조작: 1장 / 연속 자동 --- */
-  function autoTarget() { return Math.max(4, Number(S.target) || 10); }
+  function autoTarget() { return Math.max(4, Number(S.target) || DEFAULTS.target); }
 
   function updateCaptureBtn() {
     if (!el.btnCapture) return;
@@ -1144,7 +1172,7 @@
     } else {
       el.btnCapture.classList.remove('counting');
       if (ST.bridge.busy) el.btnCapture.textContent = '📷 원본 받는 중…';
-      else el.btnCapture.textContent = '🎬 연속 촬영 시작 (3초 간격)';
+      else el.btnCapture.textContent = '🎬 연속 촬영 시작 (5초·' + autoTarget() + '장)';
     }
     if (el.btnCapture1) el.btnCapture1.classList.toggle('hidden', !!ST.auto.on);
     if (el.autoPill) {
@@ -1230,12 +1258,26 @@
       if (!el.camVideo.videoWidth) { toast('카메라 화면이 아직 준비되지 않았어요', 'bad'); return; }
     }
     if (!S.timer) { takePhoto(); return; }
-    startCountdown(3);
+    startCountdown(CD_SEC);
   }
 
-  /* --- 🎬 연속 자동 촬영: 3초 카운트다운 → 촬영 → 잠깐 확인 → 다시 3초 --- */
+  /* --- 🎬 연속 자동 촬영: 5초 카운트다운 → 촬영 → 방금 찍은 컷 2초 확인 → 다시 5초 --- */
+  var CD_SEC = 5;       // 카운트다운 길이(초) — 5 → 4 → 3 → 2 → 1 → 찰칵
+  var REST_MS = 2000;   // 컷 사이에 방금 찍은 사진을 화면에 보여 주는 시간
+
   function sleepMs(ms) {
-    return new Promise(function (res) { ST.auto.timer = setTimeout(res, ms); });
+    return new Promise(function (res) {
+      ST.auto.res = res;
+      ST.auto.timer = setTimeout(function () { ST.auto.res = null; res(); }, ms);
+    });
+  }
+  /* 중단·새 세션 때 잠자던 autoLoop 를 바로 깨낸다 (안 깨우면 토큰 확인까지 멈춰 있다) */
+  function wakeSleep() {
+    if (!ST.auto.res) return;
+    var r = ST.auto.res;
+    ST.auto.res = null;
+    clearTimeout(ST.auto.timer);
+    r();
   }
   function countdownP(sec) {
     return new Promise(function (res) {
@@ -1245,6 +1287,44 @@
   async function captureOnce() {
     if (ST.bridge.on) return await snapBridge();
     return await captureCam();
+  }
+
+  /* 컷 사이 2초 — 방금 찍은 사진을 메인 화면에 그대로 크게 보여 준다 */
+  function showReview(n, total) {
+    ST.review.on = true; ST.review.n = n; ST.review.total = total;
+    if (el.stageReview) {
+      var last = n >= total;
+      el.stageReview.innerHTML =
+        '<b>📸 방금 찍은 컷 ' + n + ' / ' + total + '</b>' +
+        '<span class="rs">' + (last ? '마지막 컷이에요 · 곧 사진 고르기로 넘어갑니다' : '잠시 쉬는 중… 다음 컷 준비') + '</span>';
+      el.stageReview.classList.remove('hidden');
+    }
+    if (el.restBar) {
+      el.restBar.classList.remove('hidden', 'go');
+      void el.restBar.offsetWidth;
+      el.restBar.classList.add('go');
+    }
+    holdStill(REST_MS + 150);   // 2초가 지나도 사진이 바로 깜빡 꺼지지 않게 살짝 더 유지
+    updateProgress();
+  }
+
+  function clearReview() {
+    ST.review.on = false; ST.review.n = 0; ST.review.total = 0;
+    if (el.stageReview) { el.stageReview.classList.add('hidden'); el.stageReview.innerHTML = ''; }
+    if (el.restBar) { el.restBar.classList.add('hidden'); el.restBar.classList.remove('go'); }
+  }
+
+  async function autoRest(token) {
+    if (!ST.photos.length) return;
+    var n = ST.photos.length, total = autoTarget();
+    showReview(n, total);
+    renderStage();
+    await sleepMs(REST_MS);
+    if (token !== ST.auto.token) return;   // 중단 · 새 세션 · 다음 단계
+    clearReview();
+    ST.still = false;
+    clearTimeout(ST.stillTimer);
+    renderStage(); updateProgress();
   }
 
   function startAuto() {
@@ -1263,7 +1343,7 @@
     ST.autoJumped = false;
     clearTimeout(ST.auto.timer);
     updateCaptureBtn(); renderStage();
-    toast('🎬 3초 간격으로 ' + autoTarget() + '장을 찍어요', 'ok');
+    toast('🎬 5초 간격으로 ' + autoTarget() + '장을 찍어요 · 컷마다 방금 찍은 사진을 2초 보여 줍니다', 'ok');
     autoLoop(ST.auto.token);
   }
 
@@ -1272,7 +1352,7 @@
     while (ST.auto.on && token === ST.auto.token) {
       if (ST.photos.length >= autoTarget()) { autoDone(); return; }
       if (ST.step !== 'capture' || ST.mode !== 'camera') { stopAuto(false); return; }
-      var ok = await countdownP(3);
+      var ok = await countdownP(CD_SEC);
       if (!ST.auto.on || token !== ST.auto.token || !ok) return;
       var got = await captureOnce();
       if (!ST.auto.on || token !== ST.auto.token) return;
@@ -1283,9 +1363,12 @@
         toast('촬영이 계속 안 돼 연속 촬영을 멈췄어요 · 카메라를 확인해 주세요', 'bad');
         stopAuto(false); return;
       }
-      if (ST.photos.length >= autoTarget()) { autoDone(); return; }
-      // 사진이 들어오면 바로 다음 3초 카운트다운 — 방금 찍은 컷은 플래시·정지 화면으로 잠깐 보인다
-      if (!got) await sleepMs(250);
+      if (!got) { await sleepMs(250); continue; }
+      // 찍힌 컷을 2초 보여 주고(쉬는 시간) 다시 5초 카운트다운
+      var last = ST.photos.length >= autoTarget();
+      await autoRest(token);
+      if (!ST.auto.on || token !== ST.auto.token) return;
+      if (last) { autoDone(); return; }
     }
   }
 
@@ -1294,8 +1377,16 @@
     ST.auto.on = false;
     ST.auto.token += 1;
     clearTimeout(ST.auto.timer);
-    updateCaptureBtn(); renderStage();
+    wakeSleep();
+    clearReview();
+    updateCaptureBtn(); renderStage(); updateProgress();
     toast('🎬 ' + ST.photos.length + '장 다 찍었어요! 마음에 드는 4컷을 골라 주세요', 'ok');
+    if (S.autoSelect && ST.photos.length >= autoTarget()) {
+      ST.autoJumped = true;
+      setTimeout(function () {
+        if (ST.step === 'capture' && !ST.auto.on && !ST.counting) enterSelect();
+      }, 700);
+    }
   }
 
   function stopAuto(byUser) {
@@ -1303,8 +1394,12 @@
     ST.auto.on = false;
     ST.auto.token += 1;
     clearTimeout(ST.auto.timer);
+    wakeSleep();
     if (ST.counting) cancelCountdown(true);
-    updateCaptureBtn(); renderStage();
+    var wasReview = ST.review.on;
+    clearReview();
+    if (wasReview && ST.still) holdStill(900);   // 쉬는 중이었다면 마지막 컷을 잠깐만 더 보여 주고 라이브로
+    updateCaptureBtn(); renderStage(); updateProgress();
     if (byUser) toast('연속 촬영을 멈췄어요 · ' + ST.photos.length + '장 찍음');
   }
 
@@ -2157,6 +2252,7 @@
   }
   function newSession() {
     if (ST.auto.on) stopAuto(false);
+    clearReview();
     ST.admin = false;               // 다음 팀은 다시 일반(키오스크) 모드로
     ST.photos.forEach(function (p) { URL.revokeObjectURL(p.url); });
     ST.photos = []; ST.selected = []; ST.seq = 0; ST.autoJumped = false;
@@ -2444,11 +2540,11 @@
     openModal(
       '<h2>⚙️ 설정</h2>' +
       '<p class="muted small" style="margin:0 0 16px">촬영 방식과 동작을 바꿉니다.</p>' +
-      '<div class="field"><label>한 세션에 찍을 매수</label><div class="seg" id="setTargetSeg" style="grid-template-columns:repeat(5,1fr)">' +
-      [4, 6, 8, 10, 12].map(function (n) {
-        return '<button data-target="' + n + '" class="' + (Number(S.target) === n ? 'on' : '') + '">' + n + '장</button>';
+      '<div class="field"><label>한 세션에 찍을 매수</label><div class="seg" id="setTargetSeg" style="grid-template-columns:repeat(3,1fr)">' +
+      TARGET_CHOICES.map(function (n) {
+        return '<button data-target="' + n + '" class="' + (Number(S.target) === n ? 'on' : '') + '">' + n + '장' + (n === 7 ? ' <small>기본</small>' : '') + '</button>';
       }).join('') +
-      '</div><p class="tiny muted" style="margin:6px 0 0">이 매수를 채우면 4컷 고르기 화면으로 넘어갑니다.</p></div>' +
+      '</div><p class="tiny muted" style="margin:6px 0 0">이 매수를 채우면 4컷 고르기 화면으로 넘어갑니다. 기본은 <b>7장 중 4장 고르기</b>입니다.</p></div>' +
       '<div class="tipbox mt"><b>🔐 관리자 모드</b><br>켜면 위쪽에 <b>📷 사진 촬영 · 📁 폴더 감시 · 📤 파일 올리기</b> 탭이 나타납니다. 기본은 꺼짐(학생 키오스크 화면).' +
       '<label class="toggle" style="margin-top:10px"><input type="checkbox" id="setAdmin" ' + (ST.admin ? 'checked' : '') + '> 관리자 모드 켜기</label></div>' +
       '<div class="stack">' +
@@ -2725,7 +2821,7 @@
       S.timer = el.timerToggle.checked;
       saveSettings();
       updateCaptureBtn();
-      if (S.timer) toast('⏱️ 3초 타이머로 찍어요');
+      if (S.timer) toast('⏱️ 5초 타이머로 찍어요');
     });
     document.addEventListener('keydown', function (e) {
       if (e.code !== 'Space' && e.key !== ' ') return;
@@ -2835,6 +2931,8 @@
       bridgeProbe: bridgeProbe, snapBridge: snapBridge, drawFrameTile: drawFrameTile, pickFrame: pickFrame,
       bridgeFail: bridgeFail,
       startAuto: startAuto, stopAuto: stopAuto, autoTarget: autoTarget, applyAdmin: applyAdmin,
+      clearReview: clearReview, showReview: showReview, CD_SEC: CD_SEC, REST_MS: REST_MS,
+      updateProgress: updateProgress,
       BEAUTY: BEAUTY, beautyApply: beautyApply, beautySource: beautySource
     };
   }

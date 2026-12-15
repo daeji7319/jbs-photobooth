@@ -100,7 +100,7 @@ main{flex:1;padding:20px;max-width:1500px;width:100%;margin:0 auto}
   background:#0B1220;border:1px solid #0B1220;
   aspect-ratio:3/2;display:grid;place-items:center;
 }
-.stage .ph{width:100%;height:100%;object-fit:contain;display:block}
+.stage .ph{position:absolute;inset:0;z-index:3;width:100%;height:100%;object-fit:contain;display:block;background:#05080F}
 .stage video{
   position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#05080F;display:block;
 }
@@ -141,8 +141,25 @@ main{flex:1;padding:20px;max-width:1500px;width:100%;margin:0 auto}
   position:absolute;left:14px;top:14px;z-index:5;background:rgba(255,255,255,.94);color:#0F172A;
   font-size:13px;font-weight:800;padding:7px 11px;border-radius:999px;border:1px solid rgba(15,23,42,.08)
 }
+
+/* 컷 사이 2초 쉬는 동안 — 방금 찍은 사진 아래 큰 배지 */
+.stage .tag.review{
+  left:0;right:0;top:auto;bottom:24px;margin:0 auto;width:max-content;
+  max-width:calc(100% - 28px);text-align:center;padding:10px 18px 11px;border-radius:16px;
+  background:rgba(255,255,255,.97);color:#0F172A;border-color:rgba(15,23,42,.1);
+  box-shadow:0 12px 34px rgba(0,0,0,.42);animation:reviewin .28s ease-out;
+}
+.stage .tag.review b{display:block;font-size:clamp(16px,2.6vw,21px);font-weight:900;letter-spacing:-.3px;white-space:nowrap}
+.stage .tag.review .rs{display:block;margin-top:3px;font-size:12px;font-weight:800;color:#475569;letter-spacing:-.1px}
+@keyframes reviewin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+/* 2초 쉬는 시간 — 아래에서 차오르는 진행 막대 */
+.stage .restbar{position:absolute;left:0;right:0;bottom:0;height:7px;z-index:5;background:rgba(255,255,255,.16);overflow:hidden}
+.stage .restbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#16A34A,#4ADE80)}
+.stage .restbar.go i{animation:restfill 2s linear forwards}
+@keyframes restfill{from{width:0}to{width:100%}}
 .stage.flash::after{
-  content:"";position:absolute;inset:0;background:#fff;animation:flash .5s ease-out forwards;
+  content:"";position:absolute;inset:0;z-index:4;background:#fff;pointer-events:none;animation:flash .5s ease-out forwards;
 }
 @keyframes flash{from{opacity:.85}to{opacity:0}}
 

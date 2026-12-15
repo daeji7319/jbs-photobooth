@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>JBS 포토부스 · 진양고 방송부</title>
 <meta name="theme-color" content="#1D4ED8">
-<meta name="description" content="카메라로 10장을 찍어 그중 4컷을 골라 인생네컷으로 합성하고 인쇄·저장·QR 공유까지 해 주는 진양고 방송부 포토부스 (DSLR 기계 셔터 연동 지원)">
+<meta name="description" content="카메라로 5초 간격 7장을 찍어 그중 4컷을 골라 인생네컷으로 합성하고 인쇄·저장·QR 공유까지 해 주는 진양고 방송부 포토부스 (DSLR 기계 셔터 연동 지원)">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231D4ED8'/%3E%3Ctext x='32' y='42' font-family='sans-serif' font-size='24' font-weight='bold' fill='white' text-anchor='middle'%3EJBS%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -65,7 +65,11 @@
           <div class="countdown hidden" id="countdown">3</div>
           <div class="busy hidden" id="stageBusy"><span class="spin"></span><span id="stageBusyText">카메라 셔터…</span></div>
           <div class="tag" id="stageTag">연결 중</div>
-          <div class="tag right" id="shotProgress">0 / 10</div>
+          <div class="tag right" id="shotProgress">0 / 7</div>
+
+          <!-- 컷 사이 2초 쉬는 동안 방금 찍은 사진 위에 뜨는 배지 -->
+          <div class="tag review hidden" id="stageReview"></div>
+          <div class="restbar hidden" id="restBar"><i></i></div>
         </div>
 
         <!-- 촬영 조작부 -->
@@ -73,12 +77,12 @@
           <div class="capstat">
             <span class="dot" id="stageDot"></span>
             <span class="small" id="stageState">카메라를 켜는 중…</span>
-            <span class="autopill hidden" id="autoPill">🎬 자동 촬영 0 / 10</span>
+            <span class="autopill hidden" id="autoPill">🎬 자동 촬영 0 / 7</span>
           </div>
           <div class="capctrl">
-            <button class="btn primary" id="btnCapture">🎬 연속 촬영 시작 (3초 간격)</button>
+            <button class="btn primary" id="btnCapture">🎬 연속 촬영 시작 (5초·7장)</button>
             <button class="btn soft" id="btnCapture1">📷 1장 촬영</button>
-            <label class="toggle pilltoggle"><input type="checkbox" id="timerToggle"> ⏱️ 3초 타이머</label>
+            <label class="toggle pilltoggle"><input type="checkbox" id="timerToggle"> ⏱️ 5초 타이머</label>
             <button class="btn soft" id="btnToSelect" disabled>찍은 사진 고르기 →</button>
           </div>
         </div>
@@ -107,7 +111,7 @@
           </div>
         </div>
 
-        <p class="small muted capnick" id="camTip">🎬 연속 촬영을 누르면 3초 간격으로 10장이 자동으로 찍혀요. 10장을 채우면 사진 고르기 화면으로 넘어갑니다.</p>
+        <p class="small muted capnick" id="camTip">🎬 연속 촬영을 누르면 5초 카운트다운으로 7장을 찍어요. 컷마다 방금 찍은 사진을 2초 보여 주고 7장을 채우면 사진 고르기 화면으로 넘어갑니다.</p>
       </div>
     </section>
 
@@ -118,7 +122,7 @@
           <div class="h">🖼️ 사진 고르기
             <span class="pill count"><b id="pickTotal">0</b>장 중 <b id="countNum">0</b> / 4</span>
           </div>
-          <p class="small muted" id="queueHint" style="margin:-6px 0 12px">마음에 드는 사진 4장을 누른 순서대로 골라 주세요.</p>
+          <p class="small muted" id="queueHint" style="margin:-6px 0 12px">7장 중 마음에 드는 사진 4장을 누른 순서대로 골라 주세요.</p>
           <div class="thumbs pickgrid" id="thumbs"></div>
           <div class="row mt">
             <button class="btn ghost sm" id="btnClearSel">선택 초기화</button>
