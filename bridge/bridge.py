@@ -656,14 +656,15 @@ class Handler(BaseHTTPRequestHandler):
         try:
             folder = CFG['folder']
             if not os.path.isdir(folder):
-                alt = resolve_folder()
-                if os.path.isdir(alt):
-                    CFG['folder'] = alt
-                    folder = alt
-            if not os.path.isdir(folder):
-                return self._json({'ok': False, 'error': 'folder_missing',
-                                   'message': '감시 폴더를 찾지 못했습니다: ' + str(folder),
-                                   'watch_folder': folder}, 200)
+                # 폴더가 없으면 만들어 준다. (부모가 없거나 권한이 없으면 안내)
+                try:
+                    os.makedirs(folder, exist_ok=True)
+                    log('감시 폴더가 없어 새로 만들었습니다: %s' % folder, 'warn')
+                except Exception:
+                    return self._json({'ok': False, 'error': 'folder_missing',
+                                       'message': '감시 폴더를 찾지 못했습니다: ' + str(folder),
+                                       'watch_folder': folder,
+                                       'hint': 'EOS Utility 의 「이미지 저장 위치」와 같게 맞춰 주세요'}, 200)
             baseline = snapshot_folder(folder)
             log('촬영 요청 · 폴더 %s (사진 %d장)' % (folder, len(baseline)), 'in')
 

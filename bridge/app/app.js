@@ -31,9 +31,12 @@
   var SB = 'https://etgliarqjycklufspmve.supabase.co';
   var SB_KEY = 'sb_publishable_0XJMvXWklNfKZVHJwyCbqg_N0tiSvXB';
   var PUBLIC_SITE = 'https://jbs-photobooth.vercel.app/';
-  // 브릿지가 직접 내보내는 화면(http://127.0.0.1:8765/)이면 같은 주소를 쓴다 → 브라우저 권한 창 불필요
+  // 브릿지가 직접 내보내는 화면(http://127.0.0.1:8765/ 등)이면 같은 주소를 쓴다
+  //  → 브라우저 권한 창이 필요 없고, 주소가 달라져도(포트 변경) 첫 확인에서 자동으로 잡는다
   var IS_LOCAL = /^http:\/\/(127\.0\.0\.1|localhost):8765$/i.test(location.origin);
-  var BRIDGE = IS_LOCAL ? location.origin : 'http://127.0.0.1:8765';
+  var BRIDGE = 'http://127.0.0.1:8765';
+  if (IS_LOCAL) BRIDGE = location.origin;
+  var TRIED_SAME_ORIGIN = IS_LOCAL;
 
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function todayStr() {
@@ -777,9 +780,27 @@
     var ctl = new AbortController();
     var to = setTimeout(function () { ctl.abort(); }, 2000);
     try {
-      var r = await fetch(BRIDGE + '/status?t=' + Date.now(), { signal: ctl.signal, cache: 'no-store' });
-      var j = await r.json();
-      if (!j || !j.ok) throw new Error('bad status');
+      var base = BRIDGE;
+      var probe = async function (b) {
+        var r = await fetch(b + '/status?t=' + Date.now(), { signal: ctl.signal, cache: 'no-store' });
+        var j = await r.json();
+        if (!j || !j.ok) throw new Error('bad status');
+        return j;
+      };
+      var j;
+      try {
+        j = await probe(base);
+      } catch (err) {
+        // http 로 열린 로컬 서버(브릿지가 내보낸 화면)라면 같은 주소로 한 번 더 시도
+        if (location.protocol === 'http:' && location.port && location.origin !== base && !TRIED_SAME_ORIGIN) {
+          TRIED_SAME_ORIGIN = true;
+          j = await probe(location.origin);
+          BRIDGE = location.origin;
+          IS_LOCAL = true;
+        } else {
+          throw err;
+        }
+      }
       var wasOff = !ST.bridge.on;
       ST.bridge.on = true;
       ST.bridge.info = j;
