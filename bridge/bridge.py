@@ -131,9 +131,14 @@ def web_file_path(name):
     name = (name or '').strip('/')
     if name in ('', 'app', 'app/'):
         name = 'index.html'
-    if name not in WEB_FILES:
-        return None
-    return os.path.join(WEB_DIR, name)
+    if name in WEB_FILES:
+        return os.path.join(WEB_DIR, name)
+    # 브릿지 파일 자체도 내려받을 수 있게 (로컬 화면의 다운로드 버튼)
+    if name.startswith('bridge/'):
+        inner = name.split('/', 1)[1]
+        if inner in ('bridge.py', 'run_bridge.bat', 'dslr-bridge.zip'):
+            return os.path.join(HERE, inner)
+    return None
 
 
 def sync_web(force=False):
@@ -544,7 +549,8 @@ class Handler(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         p = u.path.rstrip('/') or '/'
         q = parse_qs(u.query)
-        if p in ('/', '/app', '/index.html') or p in ('/app.js', '/style.css', '/qrcode.js'):
+        if p in ('/', '/app', '/index.html') or p in ('/app.js', '/style.css', '/qrcode.js') \
+                or p.startswith('/bridge/'):
             return self.serve_web(p)
         if p == '/guide':
             return self._send(200, self._guide(), 'text/plain; charset=utf-8')
@@ -836,7 +842,11 @@ def main(argv=None):
     if args.mock_delay is not None:
         CFG['mock_delay'] = args.mock_delay
     if args.mock_image:
-        CFG['mock_images'] = [os.path.abspath(p) for p in args.mock_image]
+        imgs = [os.path.abspath(p) for p in args.mock_image]
+        missing = [p for p in imgs if not os.path.isfile(p)]
+        if missing:
+            log('없는 모의 사진 파일은 건너뜁니다: %s' % ', '.join(os.path.basename(m) for m in missing), 'warn')
+        CFG['mock_images'] = [p for p in imgs if os.path.isfile(p)]
     if args.click:
         try:
             x, y = str(args.click).split(',')
