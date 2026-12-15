@@ -1086,23 +1086,6 @@
     xmasBerry(ctx, r * 0.70, r * 0.86, r * 0.24);
     ctx.restore();
   }
-  /* 솔가지 */
-  function pineTwig(ctx, x, y, len, rot, col, lw) {
-    if (len < 4) return;
-    ctx.save(); ctx.translate(x, y); ctx.rotate(rot || 0);
-    ctx.strokeStyle = col; ctx.lineWidth = Math.max(0.5, lw); ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(len, 0); ctx.stroke();
-    var n = Math.max(4, Math.round(len / 8));
-    for (var i = 0; i < n; i++) {
-      var px = len * (0.10 + 0.88 * i / n);
-      var pl = len * 0.40 * (1 - 0.55 * i / n);
-      ctx.beginPath();
-      ctx.moveTo(px, 0); ctx.lineTo(px + pl * 0.38, -pl);
-      ctx.moveTo(px, 0); ctx.lineTo(px + pl * 0.38, pl);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
   /* 오너먼트 볼 (topY 에서 줄이 내려온다) */
   function xmasOrnament(ctx, cx, cy, r, topY, pal) {
     if (r < 2) return;
@@ -1605,21 +1588,6 @@
       cuts.push({ x: side + c * (cw + gap), y: topB + r * (ch + gap), w: cw, h: ch });
     }
     return { s: s, side: side, topB: topB, footB: botB, gap: gap, pw: cw, ph: ch, cuts: cuts, mode: 'grid' };
-  }
-
-  function fitText(ctx, text, cx, cy, maxW, size, weight, color) {
-    if (!text) return;
-    var px = size;
-    ctx.save();
-    ctx.fillStyle = color;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    for (; px > 10; px -= 2) {
-      ctx.font = weight + ' ' + px + 'px ' + FONT;
-      if (ctx.measureText(text).width <= maxW) break;
-    }
-    ctx.fillText(text, cx, cy);
-    ctx.restore();
   }
 
   function drawPhoto(ctx, img, x, y, w, h, opt) {
