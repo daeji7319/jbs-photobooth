@@ -162,7 +162,7 @@ main{flex:1;padding:20px;max-width:1500px;width:100%;margin:0 auto}
   background:#0B1220;border-radius:18px;padding:16px;display:grid;place-items:center;min-height:320px;
 }
 .preview canvas{
-  max-width:100%;max-height:calc(100vh - 220px);height:auto;display:block;
+  max-width:100%;max-height:calc(100vh - 290px);height:auto;display:block;
   border-radius:8px;box-shadow:0 12px 32px rgba(0,0,0,.45);background:#fff;
 }
 .tools{max-height:calc(100vh - 140px);overflow:auto}
