@@ -155,8 +155,8 @@
             <button class="btn primary" id="btnPrint">🖨️ 인쇄</button>
             <button class="btn ghost" id="btnPng">💾 PNG 저장</button>
             <button class="btn soft" id="btnQr">📱 QR로 폰 저장</button>
+            <button class="btn ghost" id="btnNext">✅ 다음 팀<small>새 세션 시작</small></button>
           </div>
-          <button class="btn ghost" id="btnNext" style="width:100%;margin-top:10px">✅ 다음 팀 (새 세션 시작)</button>
         </div>
 
         <div class="card pad tools">
@@ -170,10 +170,15 @@
           </div>
 
           <div class="field">
-            <label>프레임</label>
-            <div class="framegrid" id="framegrid"></div>
-            <div class="swlabel" id="frameName"></div>
-            <p class="tiny muted" style="margin:4px 0 0">옆으로 넘겨 🎄 크리스마스(기본) · 단색 6종 · 디자인 4종 · 내 PNG 중에서 고르세요</p>
+            <label>프레임 <span class="tiny muted" style="font-weight:800">12종 · 눌러서 크게 고르기</span></label>
+            <button type="button" class="framecur" id="btnFrameBig" title="프레임 크게 고르기">
+              <canvas id="frameCurCanvas" aria-hidden="true"></canvas>
+              <span class="fc-meta">
+                <b id="frameName">🎄 크리스마스</b>
+                <span class="fc-sub">🎄 크리스마스(기본) · 단색 6종 · 디자인 4종 · 내 PNG</span>
+                <span class="fc-cta">🔍 프레임 크게 고르기 →</span>
+              </span>
+            </button>
           </div>
 
           <div class="field">
@@ -226,6 +231,25 @@
   <div class="vbtns">
     <button class="btn primary big hidden" id="btnSave">📥 사진 저장</button>
     <p class="tiny muted" style="text-align:center;margin:6px 0 0">저장이 안 되면 사진을 길게 눌러 「사진에 저장」을 눌러 주세요</p>
+  </div>
+</div>
+
+<!-- 프레임 크게 고르기 (전체 화면) -->
+<div class="fp" id="framePicker" data-layout="strip" aria-hidden="true" role="dialog" aria-label="프레임 크게 고르기">
+  <div class="fp-bar">
+    <div class="fp-title">
+      <b>🖼️ 프레임 크게 고르기</b>
+      <span class="fp-sub">카드를 누르면 왼쪽 미리보기에 바로 적용돼요 · 12종</span>
+    </div>
+    <span class="fp-now"><span class="tiny">현재 선택</span> <b id="fpName">🎄 크리스마스</b></span>
+    <button class="btn primary" id="fpDone">✅ 이 프레임으로 결정</button>
+  </div>
+  <div class="fp-body">
+    <div class="fp-preview">
+      <div class="fp-pv-head"><span>4컷 미리보기</span><span class="fp-pv-lay" id="fpLayout">2×6 세로 4컷 기준</span></div>
+      <div class="fp-pv-box" id="fpPvBox"><canvas id="fpCanvas"></canvas></div>
+    </div>
+    <div class="fp-gallery" id="framegrid"></div>
   </div>
 </div>
 

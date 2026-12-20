@@ -466,6 +466,7 @@
     sig: null,
     autoJumped: false,
     admin: false,     // 관리자 모드 (새로고침하면 꺼짐) — 켜야 폴더 감시·파일 올리기 탭이 보인다
+    pickerOpen: false, // 🖼️ 프레임 크게 고르기 전체 화면 열림
     auto: { on: false, token: 0, timer: null, res: null },   // 연속 촬영
     review: { on: false, n: 0, total: 0 },                   // 컷 사이 2초 — 방금 찍은 컷 보여 주는 중
     bridge: {
@@ -488,7 +489,9 @@
       'btnPrint', 'btnPng', 'btnQr', 'btnBack', 'btnNext', 'modal', 'modalBody', 'btnSettings',
       'viewer', 'viewerImg', 'btnSave', 'viewerInfo', 'appRoot', 'printImg', 'pageStyle',
       'queueHint', 'bridgeBadge', 'customFrameInput', 'modeBtns', 'btnCapture1', 'autoPill',
-      'stageReview', 'restBar'].forEach(function (id) { el[id] = document.getElementById(id); });
+      'stageReview', 'restBar',
+      'btnFrameBig', 'frameCurCanvas', 'framePicker', 'fpName', 'fpLayout', 'fpCanvas', 'fpPvBox', 'fpDone'
+    ].forEach(function (id) { el[id] = document.getElementById(id); });
   }
 
   /* ============================================================
@@ -2234,6 +2237,7 @@
       drawStrip(ctx, 0, 0, L.w, L.h, imgs, opt);
     }
     ST.sig = JSON.stringify([S.layout, S.frame, S.filter, S.beauty, S.mirror, FIXED.title, FIXED.brand, S.showDate, opt.dateText, S.cutline, ids]);
+    if (ST.pickerOpen) drawPickerPreview();
   }
 
   var renderTimer = null;
@@ -2246,6 +2250,8 @@
     if (ST.selected.length < 4) { toast('4컷을 먼저 골라 주세요', 'bad'); return; }
     ST.composing = true;
     goStep('compose');
+    syncFrameLabels();
+    drawFrameCurrent();
     await render();
   }
   function closeCompose() {
@@ -2617,42 +2623,79 @@
      ============================================================ */
   function frameKeys() { return ['xmas'].concat(SOLID_FRAMES, DESIGN_FRAMES.filter(function (k) { return k !== 'xmas'; }), ['custom']); }
 
+  /* 프레임 타일은 지금 고른 레이아웃(2×6 / 4×6 두 장 / 2×2 격자) 모양 그대로 그린다 */
+  function tileSizeFor(layout) {
+    if (layout === 'grid') return [660, 440];   // 3:2 가로 판
+    if (layout === 'dual') return [480, 720];   // 2:3 두 장
+    return [360, 1080];                         // 1:3 스트립
+  }
+
   function drawFrameTile(cv, key) {
-    var w = 76, h = 228, dpr = 2;
-    cv.width = w * dpr; cv.height = h * dpr;
-    cv.style.width = w + 'px'; cv.style.height = h + 'px';
+    if (!cv) return;
+    var lay = (S.layout === 'grid' || S.layout === 'dual') ? S.layout : 'strip';
+    var d = tileSizeFor(lay), w = d[0], h = d[1];
+    cv.width = w; cv.height = h;
     var ctx = cv.getContext('2d');
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, cv.width, cv.height);
-    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, w, h);
     var opt = { frame: key, filter: 'none', mirror: false, showDate: false, dateText: '' };
+    var blanks = [null, null, null, null];
     try {
-      drawStrip(ctx, 0, 0, w, h, [null, null, null, null], opt);
+      if (lay === 'grid') drawGrid(ctx, w, h, blanks, opt);
+      else if (lay === 'dual') {
+        drawStrip(ctx, 0, 0, w / 2, h, blanks, opt);
+        drawStrip(ctx, w / 2, 0, w / 2, h, blanks, opt);
+      } else drawStrip(ctx, 0, 0, w, h, blanks, opt);
     } catch (e) { console.error(e); }
     if (key === 'custom') {
       ctx.save();
       ctx.fillStyle = 'rgba(9,15,28,.72)';
       ctx.fillRect(0, 0, w, h);
       ctx.fillStyle = '#E7EEF9';
-      ctx.font = '700 15px ' + FONT;
+      var fs = Math.round(w * (lay === 'grid' ? 0.07 : 0.095));
+      ctx.font = '700 ' + fs + 'px ' + FONT;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(CUSTOM_IMG ? '내 PNG' : '＋ PNG', w / 2, h / 2);
       ctx.restore();
     }
   }
 
+  /* 현재 프레임 카드(도구 패널) · 라벨 · 타일을 한꺼번에 새로 그린다 */
+  function refreshFrameTiles() {
+    $$('[data-frame]', el.framegrid).forEach(function (b) {
+      var cv = $('canvas', b);
+      if (cv) drawFrameTile(cv, b.getAttribute('data-frame'));
+    });
+  }
+  function drawFrameCurrent() {
+    if (el.frameCurCanvas) drawFrameTile(el.frameCurCanvas, S.frame);
+  }
+  function syncFrameLabels() {
+    var F = FRAMES[S.frame] || FRAMES.black;
+    var L = LAYOUTS[S.layout] || LAYOUTS.strip;
+    if (el.frameName) el.frameName.textContent = F.name;
+    if (el.fpName) el.fpName.textContent = F.name;
+    if (el.fpLayout) el.fpLayout.textContent = L.name + ' 기준';
+    if (el.stepCompose) el.stepCompose.setAttribute('data-layout', S.layout);
+    if (el.framePicker) el.framePicker.setAttribute('data-layout', S.layout);
+  }
+  function refreshFramesUI() {
+    syncFrameLabels();
+    drawFrameCurrent();
+    refreshFrameTiles();
+  }
+
   function buildFrameGrid() {
     el.framegrid.innerHTML = frameKeys().map(function (k) {
       var F = FRAMES[k];
-      return '<button class="ftile' + (S.frame === k ? ' on' : '') + '" data-frame="' + k + '" title="' + esc(F.name) + '">' +
-        '<canvas></canvas><span>' + esc(F.name) + '</span></button>';
+      return '<button type="button" class="ftile' + (S.frame === k ? ' on' : '') + '" data-frame="' + k + '" title="' + esc(F.name) + '">' +
+        '<span class="ftile-cv"><canvas></canvas><em class="tick" aria-hidden="true">✓</em></span>' +
+        '<span class="tname">' + esc(F.name) + '</span></button>';
     }).join('');
     $$('[data-frame]', el.framegrid).forEach(function (b) {
-      drawFrameTile($('canvas', b), b.getAttribute('data-frame'));
       b.addEventListener('click', function () { pickFrame(b.getAttribute('data-frame')); });
     });
-    var F = FRAMES[S.frame] || FRAMES.black;
-    el.frameName.textContent = F.name;
+    refreshFramesUI();
   }
 
   function pickFrame(key) {
@@ -2663,8 +2706,62 @@
     S.frame = key;
     saveSettings();
     $$('[data-frame]', el.framegrid).forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-frame') === key); });
-    el.frameName.textContent = (FRAMES[key] || {}).name || '';
+    syncFrameLabels();
+    drawFrameCurrent();
     scheduleRender();
+    if (ST.pickerOpen) schedulePickerPreview();
+  }
+
+  /* ============================================================
+     🖼️ 프레임 크게 고르기 (전체 화면)
+     ============================================================ */
+  var pickerTimer = null;
+  function schedulePickerPreview() {
+    clearTimeout(pickerTimer);
+    pickerTimer = setTimeout(function () { drawPickerPreview(); }, 70);
+  }
+  function drawPickerPreview() {
+    if (!ST.pickerOpen || !el.fpCanvas || !el.canvas) return;
+    var box = el.fpPvBox ? el.fpPvBox.getBoundingClientRect() : null;
+    if (!box || box.width < 20 || box.height < 20) return;   // 모바일: 미리보기 패널 숨김
+    var cw = el.canvas.width || 1200, ch = el.canvas.height || 3600;
+    var scale = Math.min((box.width - 2) / cw, (box.height - 2) / ch);
+    var dw = Math.max(1, Math.floor(cw * scale)), dh = Math.max(1, Math.floor(ch * scale));
+    var res = Math.min(1, 1400 / Math.max(cw, ch));
+    var iw = Math.max(1, Math.round(cw * res)), ih = Math.max(1, Math.round(ch * res));
+    if (el.fpCanvas.width !== iw || el.fpCanvas.height !== ih) { el.fpCanvas.width = iw; el.fpCanvas.height = ih; }
+    el.fpCanvas.style.width = dw + 'px';
+    el.fpCanvas.style.height = dh + 'px';
+    var g = el.fpCanvas.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, iw, ih);
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, iw, ih);
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    try { g.drawImage(el.canvas, 0, 0, iw, ih); } catch (e) { }
+  }
+  function openFramePicker() {
+    if (ST.step !== 'compose' || !el.framePicker) return;
+    ST.pickerOpen = true;
+    syncFrameLabels();
+    refreshFrameTiles();
+    drawFrameCurrent();
+    el.framePicker.classList.add('on');
+    el.framePicker.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('fp-open');
+    requestAnimationFrame(function () {
+      el.framegrid.scrollTop = 0;
+      drawPickerPreview();
+      setTimeout(drawPickerPreview, 80);
+    });
+  }
+  function closeFramePicker() {
+    if (!ST.pickerOpen) return;
+    ST.pickerOpen = false;
+    clearTimeout(pickerTimer);
+    el.framePicker.classList.remove('on');
+    el.framePicker.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('fp-open');
+    if (el.btnFrameBig && el.btnFrameBig.focus) { try { el.btnFrameBig.focus(); } catch (e) { } }
   }
 
   function bindTools() {
@@ -2673,7 +2770,12 @@
       b.addEventListener('click', function () {
         S.layout = b.getAttribute('data-layout');
         $$('#layoutSeg button').forEach(function (x) { x.classList.toggle('on', x === b); });
-        saveSettings(); scheduleRender();
+        saveSettings();
+        syncFrameLabels();
+        drawFrameCurrent();
+        refreshFrameTiles();
+        scheduleRender();
+        if (ST.pickerOpen) schedulePickerPreview();
       });
     });
 
@@ -2720,6 +2822,8 @@
       newSession();
       toast('새 세션 준비 완료 · 다음 팀을 찍어 주세요', 'ok');
     });
+    if (el.btnFrameBig) el.btnFrameBig.addEventListener('click', openFramePicker);
+    if (el.fpDone) el.fpDone.addEventListener('click', closeFramePicker);
   }
 
   /* ============================================================
@@ -2876,20 +2980,22 @@
         b.classList.toggle('on', b.getAttribute('data-frame') === 'custom');
         if (b.getAttribute('data-frame') === 'custom') drawFrameTile($('canvas', b), 'custom');
       });
-      el.frameName.textContent = FRAMES.custom.name;
+      syncFrameLabels();
+      drawFrameCurrent();
       scheduleRender();
+      if (ST.pickerOpen) schedulePickerPreview();
       toast('내 프레임 PNG를 적용했어요 (투명 PNG면 테두리만 덮입니다)', 'ok');
     });
 
     ensureFonts().then(function () {
       if (ST.step === 'compose') scheduleRender();
-      $$('[data-frame]', el.framegrid).forEach(function (b) {
-        var cv = $('canvas', b);
-        if (cv) drawFrameTile(cv, b.getAttribute('data-frame'));
-      });
+      refreshFrameTiles();
+      drawFrameCurrent();
+      if (ST.pickerOpen) drawPickerPreview();
     });
 
     applyHashLayout();
+    refreshFramesUI();
     goStep('capture');
     renderQueue();
     renderPickGrid();
@@ -2905,6 +3011,7 @@
         CUSTOM_IMG = im;
         var b = $('[data-frame="custom"]', el.framegrid);
         if (b) drawFrameTile($('canvas', b), 'custom');
+        if (S.frame === 'custom') { drawFrameCurrent(); if (ST.pickerOpen) schedulePickerPreview(); }
         if (S.frame === 'custom' && ST.step === 'compose') scheduleRender();
       };
       im.src = d;
@@ -2913,7 +3020,11 @@
     // 모달 배경 클릭 닫기
     el.modal.addEventListener('click', function (e) { if (e.target === el.modal) closeModal(); });
     document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && ST.pickerOpen) { closeFramePicker(); return; }
       if (e.key === 'Escape' && el.modal.classList.contains('on')) closeModal();
+    });
+    window.addEventListener('resize', function () {
+      if (ST.pickerOpen) drawPickerPreview();
     });
 
     // DSLR 브릿지 자동 감지
@@ -2931,6 +3042,7 @@
       _scan: scan, _startPoll: startPoll, setMode: setMode, shoot: shoot, startCam: startCam, captureCam: captureCam,
       renderStage: renderStage, goStep: goStep, enterSelect: enterSelect, togglePick: togglePick,
       bridgeProbe: bridgeProbe, snapBridge: snapBridge, drawFrameTile: drawFrameTile, pickFrame: pickFrame,
+      openFramePicker: openFramePicker, closeFramePicker: closeFramePicker, drawPickerPreview: drawPickerPreview,
       bridgeFail: bridgeFail,
       startAuto: startAuto, stopAuto: stopAuto, autoTarget: autoTarget, applyAdmin: applyAdmin,
       clearReview: clearReview, showReview: showReview, CD_SEC: CD_SEC, REST_MS: REST_MS,
