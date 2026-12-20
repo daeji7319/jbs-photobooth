@@ -134,14 +134,14 @@
 
   /* ---------------- settings ---------------- */
   var DEFAULTS = {
-    layout: 'strip', frame: 'xmas', filter: 'none', beauty: 'natural', mirror: false,
+    layout: 'strip', frame: 'xmas', filter: 'none', beauty: 'natural', mirror: true,
     showDate: true, cutline: true,
     newOnly: true, autoSelect: true, target: 7, beep: true, skipPrintGuide: false,
     timer: false
   };
   var TARGET_CHOICES = [4, 6, 7, 8, 10, 12];   // 기본 7장 = 7장 중 4장 고르기
-  var SET_KEY = 'pb:settings:v3';   // v3: 기본 촬영 매수를 7장으로 (v2→v3 이전값 자동 이월)
-  var OLD_KEYS = ['pb:settings:v2'];
+  var SET_KEY = 'pb:settings:v4';   // v4: 좌우반전(거울 모드) 기본 켜짐 (v3→v4 다른 설정은 이월, mirror만 새 기본값 true)
+  var OLD_KEYS = ['pb:settings:v3', 'pb:settings:v2'];
   function loadSettings() {
     var s = {};
     var fresh = false;
@@ -153,12 +153,13 @@
         try {
           var old = JSON.parse(localStorage.getItem(OLD_KEYS[i]) || 'null');
           if (old && typeof old === 'object') {
-            for (var k in DEFAULTS) if ((k in old) && !(k in s)) s[k] = old[k];
+            // v3까지 저장된 mirror 값(false 포함)은 이월하지 않고 새 기본값(true)을 쓴다
+            for (var k in DEFAULTS) if (k !== 'mirror' && (k in old) && !(k in s)) s[k] = old[k];
+            if (OLD_KEYS[i] === 'pb:settings:v2' && Number(s.target) === 10) s.target = 7;   // 예전 기본값(10장)만 새 기본 7장으로
             break;
           }
         } catch (e) { }
       }
-      if (Number(s.target) === 10) s.target = 7;   // 예전 기본값(10장)만 새 기본 7장으로
     }
     var out = {};
     for (var d in DEFAULTS) out[d] = (d in s) ? s[d] : DEFAULTS[d];
@@ -170,6 +171,10 @@
   var S = loadSettings();
   function saveSettings() {
     try { localStorage.setItem(SET_KEY, JSON.stringify(S)); } catch (e) { }
+  }
+  /* 좌우반전(거울 모드) 표시 일괄 반영 — 라이브 뷰·방금 찍은 컷·썸네일·선택 미리보기 */
+  function syncMirror() {
+    if (document.body) document.body.classList.toggle('mirror-on', !!S.mirror);
   }
 
   /* ---------------- 프레임 (단색 6 + 디자인 5 + 내 PNG) ---------------- */
@@ -2829,7 +2834,7 @@
     }
 
     el.mirror.checked = !!S.mirror;
-    el.mirror.addEventListener('change', function () { S.mirror = el.mirror.checked; saveSettings(); scheduleRender(); });
+    el.mirror.addEventListener('change', function () { S.mirror = el.mirror.checked; saveSettings(); syncMirror(); scheduleRender(); });
 
     // 문구는 고정(월아한마당 / 진양고 방송부) — 화면에서 바꿀 수 있는 입력칸 없음
     el.cutline.checked = !!S.cutline;
@@ -2897,6 +2902,7 @@
 
   function init() {
     cacheEls();
+    syncMirror();
 
     var p = new URLSearchParams(location.search).get('p');
     if (p) { viewerMode(p); return; }
@@ -3060,7 +3066,7 @@
 
     window.PB = {
       S: S, ST: ST, addPhotos: addPhotos, render: render, openCompose: openCompose, scheduleRender: scheduleRender,
-      slotAspect: slotAspect, syncSlotAspect: syncSlotAspect,
+      slotAspect: slotAspect, syncSlotAspect: syncSlotAspect, syncMirror: syncMirror,
       _scan: scan, _startPoll: startPoll, setMode: setMode, shoot: shoot, startCam: startCam, captureCam: captureCam,
       renderStage: renderStage, goStep: goStep, enterSelect: enterSelect, togglePick: togglePick,
       bridgeProbe: bridgeProbe, snapBridge: snapBridge, drawFrameTile: drawFrameTile, pickFrame: pickFrame,

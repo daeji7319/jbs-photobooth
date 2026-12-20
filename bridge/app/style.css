@@ -346,6 +346,13 @@ main{flex:1;padding:20px;max-width:1500px;width:100%;margin:0 auto}
 }
 #stepCapture .stage video{object-fit:cover;object-position:center}
 #stepCapture .stage .ph{object-fit:cover;object-position:center}
+/* 🪞 좌우반전(거울 모드) — 기본 켜짐.
+   라이브 뷰·방금 찍은 컷·썸네일·선택 미리보기를 CSS로만 뒤집는다.
+   captureCam 원본과 합성 캔버스(drawPhoto)는 원본 방향이므로 이중 반전 없음 */
+body.mirror-on #stepCapture .stage video,
+body.mirror-on #stepCapture .stage .ph,
+body.mirror-on #stepSelect .pickgrid .thumb img,
+body.mirror-on #stepSelect .slots .slot img{transform:scaleX(-1)}
 .stage .tag.right{left:auto;right:14px;font-size:14px;font-weight:900;letter-spacing:.2px}
 
 .capbar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
