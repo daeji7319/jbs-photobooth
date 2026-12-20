@@ -999,9 +999,16 @@
         if (ST.camState !== 'live') startCam();
         res(false); return;
       }
+      // 화면에서 보이는 구도 = 최종 프레임 칸 구도 (WYSIWYG)
+      //   라이브 뷰(object-fit:cover)와 똑같이 지금 레이아웃·프레임의 사진 칸 비율로 가운데 크롭해서 담는다
+      var asp = slotAspect();
+      var vw = v.videoWidth, vh = v.videoHeight;
+      var sw = vw, sh = vh, sx = 0, sy = 0;
+      if (vw / vh > asp) { sh = vh; sw = Math.max(1, Math.round(vh * asp)); sx = Math.round((vw - sw) / 2); }
+      else { sw = vw; sh = Math.max(1, Math.round(vw / asp)); sy = Math.round((vh - sh) / 2); }
       var c = document.createElement('canvas');
-      c.width = v.videoWidth; c.height = v.videoHeight;
-      c.getContext('2d').drawImage(v, 0, 0);
+      c.width = sw; c.height = sh;
+      c.getContext('2d').drawImage(v, sx, sy, sw, sh, 0, 0, sw, sh);
       c.toBlob(function (b) {
         if (!b) { res(false); return; }
         var f = new File([b], 'cam_' + stamp() + '.jpg', { type: 'image/jpeg' });
@@ -2670,6 +2677,19 @@
   function drawFrameCurrent() {
     if (el.frameCurCanvas) drawFrameTile(el.frameCurCanvas, S.frame);
   }
+  /* 지금 레이아웃·프레임에서 최종 출력에 실제로 들어가는 사진 한 칸의 가로/세로 비율
+     (합성 drawPhoto 의 cover 중앙 크롭과 같은 칸 테두리 기준) */
+  function slotAspect() {
+    if (S.layout === 'grid') {
+      var gg = gridGeom(2700, 1800);
+      return gg.pw / gg.ph;
+    }
+    var sg = stripGeom(1200, 3600, S.frame);
+    return sg.pw / sg.ph;
+  }
+  function syncSlotAspect() {
+    if (el.stepCapture) el.stepCapture.style.setProperty('--slot-aspect', slotAspect().toFixed(5));
+  }
   function syncFrameLabels() {
     var F = FRAMES[S.frame] || FRAMES.black;
     var L = LAYOUTS[S.layout] || LAYOUTS.strip;
@@ -2678,6 +2698,7 @@
     if (el.fpLayout) el.fpLayout.textContent = L.name + ' 기준';
     if (el.stepCompose) el.stepCompose.setAttribute('data-layout', S.layout);
     if (el.framePicker) el.framePicker.setAttribute('data-layout', S.layout);
+    syncSlotAspect();
   }
   function refreshFramesUI() {
     syncFrameLabels();
@@ -3039,6 +3060,7 @@
 
     window.PB = {
       S: S, ST: ST, addPhotos: addPhotos, render: render, openCompose: openCompose, scheduleRender: scheduleRender,
+      slotAspect: slotAspect, syncSlotAspect: syncSlotAspect,
       _scan: scan, _startPoll: startPoll, setMode: setMode, shoot: shoot, startCam: startCam, captureCam: captureCam,
       renderStage: renderStage, goStep: goStep, enterSelect: enterSelect, togglePick: togglePick,
       bridgeProbe: bridgeProbe, snapBridge: snapBridge, drawFrameTile: drawFrameTile, pickFrame: pickFrame,

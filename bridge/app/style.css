@@ -337,12 +337,15 @@ main{flex:1;padding:20px;max-width:1500px;width:100%;margin:0 auto}
 
 /* ---------- 1단계: 촬영 화면 하나만 크게 ---------- */
 #stepCapture .capture-wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+/* WYSIWYG: 라이브 뷰·방금 찍은 컷을 지금 레이아웃·프레임의 실제 사진 칸 비율(--slot-aspect) 그대로 보여 준다 */
 #stepCapture .stage{
-  width:100%;height:clamp(300px,64vh,760px);aspect-ratio:auto;
+  width:min(100%, calc(clamp(300px, 66vh, 760px) * var(--slot-aspect, 1.43)));
+  max-width:100%;height:auto;margin:0 auto;
+  aspect-ratio:var(--slot-aspect, 1.43);
   border-radius:22px;box-shadow:0 10px 34px rgba(11,18,32,.18);
 }
-#stepCapture .stage video{object-fit:cover}
-#stepCapture .stage .ph{object-fit:contain}
+#stepCapture .stage video{object-fit:cover;object-position:center}
+#stepCapture .stage .ph{object-fit:cover;object-position:center}
 .stage .tag.right{left:auto;right:14px;font-size:14px;font-weight:900;letter-spacing:.2px}
 
 .capbar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
@@ -543,7 +546,7 @@ body.focus-mode .hdr .brand span.sub{display:none}
   #stepSelect .side{position:static}
 }
 @media (max-width:720px){
-  #stepCapture .stage{height:52vh;border-radius:16px}
+  #stepCapture .stage{border-radius:16px}
   .capbar{flex-direction:column;align-items:stretch}
   .capctrl{margin-left:0;justify-content:space-between}
   .capctrl #btnCapture{flex:1 1 100%;min-width:0;height:58px}
