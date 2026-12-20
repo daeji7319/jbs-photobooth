@@ -429,7 +429,7 @@ main{flex:1;padding:20px;max-width:1500px;width:100%;margin:0 auto}
 .framecur:focus-visible{outline:3px solid rgba(29,78,216,.45);outline-offset:2px}
 .framecur > canvas{display:block;flex:0 0 auto;width:104px;height:auto;border-radius:8px;background:#0B1220;box-shadow:0 2px 8px rgba(11,18,32,.22)}
 #stepCompose[data-layout="dual"] .framecur > canvas{width:118px}
-#stepCompose[data-layout="grid"] .framecur > canvas{width:168px}
+#stepCompose[data-layout="grid"] .framecur > canvas{width:116px}
 .fc-meta{display:flex;flex-direction:column;gap:5px;min-width:0;flex:1}
 .fc-meta b{font-size:18px;font-weight:800;letter-spacing:-.2px;color:var(--ink);line-height:1.25;word-break:keep-all}
 .fc-sub{font-size:12px;line-height:1.45;color:var(--muted);font-weight:600;word-break:keep-all}
@@ -559,7 +559,7 @@ body.focus-mode .hdr .brand span.sub{display:none}
   .framecur{gap:12px;padding:9px}
   .framecur > canvas,
   #stepCompose[data-layout="dual"] .framecur > canvas{width:88px}
-  #stepCompose[data-layout="grid"] .framecur > canvas{width:132px}
+  #stepCompose[data-layout="grid"] .framecur > canvas{width:108px}
   .fc-meta b{font-size:16px}
   .fc-sub{font-size:11.5px}
   .fc-cta{height:36px;padding:0 10px;font-size:13px}
